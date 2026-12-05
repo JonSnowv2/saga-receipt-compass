@@ -226,7 +226,7 @@ function Shell({ onLogout }: { onLogout: () => void }) {
             {agentRunning ? "Agent lucrează…" : "Agent inactiv"}
           </span>
           <Btn onClick={() => setAgentOpen(!agentOpen)}>Panou agent</Btn>
-          <span>Andrei Pop (Contabil)</span>
+          <span>Andrei Pop</span>
           <Btn onClick={onLogout}>
             <LogOut className="size-4" />
             Deconectare
