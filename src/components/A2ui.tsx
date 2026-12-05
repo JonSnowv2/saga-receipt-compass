@@ -3,9 +3,9 @@ import { useState, type ReactNode } from "react";
 import type { A2uiData, A2uiMessage } from "@/lib/a2ui";
 import { clientsQuery } from "@/lib/data";
 import { UploadForm } from "./UploadDialog";
-import { Btn } from "./ui-kit";
+import { Btn, Confirm } from "./ui-kit";
 
-// A small renderer for A2UI v0.8 surfaces: Card, Column, Row, Text, Button, List, Divider, CheckBox and the custom FilePicker.
+// A small renderer for A2UI v0.8 surfaces: Card, Column, Row, Text, TextField, Button, List, Divider, CheckBox and the custom FilePicker.
 
 type Props = Record<string, unknown>;
 type Data = { [key: string]: Data | string | number | boolean };
@@ -18,7 +18,7 @@ const toData = (entries: A2uiData[]): Data =>
 const keysOf = (path: string) => path.split("/").filter(Boolean);
 const getPath = (data: Data, path: string) =>
   keysOf(path).reduce<unknown>((v, k) => (v && typeof v === "object" ? (v as Data)[k] : undefined), data);
-const setPath = (data: Data, keys: string[], value: boolean): Data => {
+const setPath = (data: Data, keys: string[], value: boolean | string): Data => {
   const [head, ...rest] = keys;
   if (head === undefined) return data;
   const child = data[head];
@@ -60,6 +60,8 @@ export function A2uiSurface({
 }) {
   const [surface] = useState(() => parse(messages));
   const [data, setData] = useState(surface.data);
+  /** A button that asks before acting (deleting). */
+  const [confirm, setConfirm] = useState<{ text: string; action: Action } | null>(null);
 
   const value = (v: unknown): unknown => {
     const x = (v ?? {}) as { path?: string; literalString?: string; literalNumber?: number; literalBoolean?: boolean };
@@ -100,12 +102,35 @@ export function A2uiSurface({
           </p>
         );
       }
-      case "Button":
+      case "Button": {
+        const action = p["action"] as Action;
+        const ask = value(p["confirm"]);
         return (
-          <Btn key={id} variant={p["primary"] ? "primary" : "outline"} disabled={disabled} onClick={() => act(p["action"] as Action)}>
+          <Btn
+            key={id}
+            variant={p["primary"] ? "primary" : "outline"}
+            disabled={disabled}
+            onClick={() => (typeof ask === "string" ? setConfirm({ text: ask, action }) : act(action))}
+          >
             {render(p["child"])}
           </Btn>
         );
+      }
+      case "TextField": {
+        const path = (p["text"] as { path?: string } | undefined)?.path;
+        return (
+          <label key={id} className="w-full text-sm text-muted-foreground">
+            {String(value(p["label"]) ?? "")}
+            <input
+              type="text"
+              disabled={disabled || !path}
+              value={String(value(p["text"]) ?? "")}
+              onChange={(e) => path && setData((d) => setPath(d, keysOf(path), e.target.value))}
+              className="mt-1 w-full rounded-lg border border-input bg-card px-3 py-2 text-[15px] text-foreground"
+            />
+          </label>
+        );
+      }
       case "CheckBox": {
         const path = (p["value"] as { path?: string } | undefined)?.path;
         return (
@@ -137,6 +162,7 @@ export function A2uiSurface({
   return (
     <div className="max-w-2xl">
       {render(surface.root)}
+      {confirm && <Confirm text={confirm.text} onConfirm={() => act(confirm.action)} onClose={() => setConfirm(null)} />}
       <details className="mt-1 text-[11px]">
         <summary className="cursor-pointer text-muted-foreground">Arată JSON A2UI</summary>
         <pre className="mt-1 max-h-64 overflow-auto rounded-lg border border-border bg-card p-2 font-mono text-xs">

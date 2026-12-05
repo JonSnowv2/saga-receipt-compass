@@ -1,11 +1,12 @@
 import { EventType } from "@ag-ui/core";
 import type { z } from "zod";
-import { clientChoiceCard, decisionCard, finalCard, finalLists, matchClients, summaryCard, uploadCard, type A2uiMessage } from "@/lib/a2ui";
+import { clientChoiceCard, decisionCard, finalCard, finalLists, flagCard, flagChoices, openCritical, pickClient, summaryCard, uploadCard, type A2uiMessage } from "@/lib/a2ui";
+import { deleteDoc, updateFlag } from "@/lib/actions";
 import type { Tables } from "@/integrations/supabase/types";
-import { DOC_SELECT, must, toDoc, type Client, type DocStatus } from "@/lib/receipts";
+import { DOC_SELECT, isReviewable, must, toDoc, type Client, type DocStatus } from "@/lib/receipts";
 import type { agentDatabase } from "./database.server";
 import { CHAT_MODEL, groqJson } from "./groq.server";
-import { ChatIntent, TaskIntent, type RunBody } from "./schemas";
+import { ChatIntent, FlagAnswer, TaskIntent, type RunBody } from "./schemas";
 import type { Emit } from "./verifier.server";
 
 // Chat: the text model only understands the request and writes the reply. The steps below are run by code,
@@ -22,22 +23,28 @@ export type ChatDeps = {
   processDocs: (ids: string[]) => Promise<void>;
   /** The existing approval answer. */
   answerApproval: (raw: unknown) => Promise<void>;
+  /** The existing learning from a dismissal note. */
+  learn: (documentId: string, note: string) => Promise<void>;
 };
 
+/** The only answer to a request that matches no intent; the chat never makes one up. */
+const HELP = "Pot să: încarc bonuri, verific bonurile, rezolv semnalările critice, explic o semnalare, aprob și export.";
+
 const INTENT_PROMPT = `Ești asistentul unui contabil în aplicația TERMEN. Înțelegi cererea și răspunzi scurt, în română. Răspunde DOAR cu JSON:
-{"intent":"upload"|"process"|"full"|"summary"|"explain"|"other","client_name":string|null,"flag_id":string|null,"reply":string}
+{"intent":"upload"|"process"|"full"|"summary"|"resolve_flags"|"explain"|"other","client_name":string|null,"flag_id":string|null,"reply":string}
 - upload: vrea să încarce bonuri pentru un client.
 - process: vrea verificarea sau procesarea bonurilor unui client, fără aprobare sau export.
 - full: vrea verificarea bonurilor și apoi aprobare sau export SAGA.
 - summary: vrea situația sau rezumatul unui client.
-- explain: întreabă despre o semnalare; alege flag_id din lista "flags" și explică în reply, pe înțelesul unui om fără pregătire contabilă, în cel mult trei propoziții, ce înseamnă și ce e de făcut.
-- other: orice altceva; reply spune pe scurt ce poți face (încărcare, verificare, export, rezumat, explicarea unei semnalări).
+- resolve_flags: cere rezolvarea, repararea sau parcurgerea semnalărilor critice ori a bonurilor cu probleme (de exemplu „rezolvă semnalările critice”, „rezolvă-le”, „ocupă-te de cele critice”, „fă-le pe toate”). reply spune că le arăți pe rând și că el decide.
+- explain: întreabă ce înseamnă o semnalare, fără să ceară rezolvarea ei; alege flag_id din lista "flags" și explică în reply, pe înțelesul unui om fără pregătire contabilă, în cel mult trei propoziții, ce înseamnă și ce e de făcut.
+- other: orice altceva sau orice cerere pe care nu o înțelegi sigur; reply rămâne gol.
 - client_name: numele clientului așa cum apare în cerere, fără să îl completezi; null dacă lipsește.
 - reply: o singură propoziție scurtă (cel mult 15 cuvinte), prietenoasă, la persoana întâi, adresată cu „tu”, în cuvinte simple, fără termeni tehnici. Exemplu: „Sigur, verific acum bonurile de la Construcții Nord.”
 - Aplicația lucrează mereu cu toate bonurile clientului. Dacă cererea se referă doar la o parte din ele (de exemplu „primele 3”), spune că verifici toate bonurile clientului și că alegerea se face la final, pe card.
 - Nu spune că ai aprobat, exportat, șters sau modificat ceva: pașii îi execută aplicația, iar aprobarea și exportul le face doar contabilul, prin click.`;
 
-export async function runChat(deps: ChatDeps, props: Pick<z.infer<typeof RunBody>["forwardedProps"], "text" | "userAction">) {
+export async function runChat(deps: ChatDeps, props: Pick<z.infer<typeof RunBody>["forwardedProps"], "text" | "userAction" | "client_id">) {
   const { db, emit } = deps;
   const reply = (text: string) => emit({ type: EventType.CUSTOM, name: "chat", value: { text } });
   const card = (kind: string, make: (surfaceId: string) => A2uiMessage[]) =>
@@ -47,6 +54,22 @@ export async function runChat(deps: ChatDeps, props: Pick<z.infer<typeof RunBody
     (must(await db.from("documents").select(DOC_SELECT).eq("client_id", clientId).order("created_at")) ?? []).map(toDoc);
   const setStep = async (task: Task, step: string, pending: string | null = null) =>
     must(await db.from("chat_tasks").update({ step, pending_document_id: pending }).eq("id", task.id));
+
+  /** The browser keeps the client the conversation is about and sends it back with the next request. */
+  const remember = (client: Client) => emit({ type: EventType.CUSTOM, name: "client", value: { client_id: client.id } });
+
+  /** Shows the next open critical flag of the client, or the summary after the last one. */
+  const nextFlag = async (task: Task, client: Client) => {
+    const docs = await docsOf(client.id);
+    const [next] = openCritical(docs);
+    if (next) {
+      await setStep(task, "awaiting_flag", next.doc.id);
+      card("flag", (id) => flagCard(id, next.doc, next.flag));
+    } else {
+      await setStep(task, "done");
+      card("summary", (id) => summaryCard(id, client, docs));
+    }
+  };
 
   /** Continues a task from its saved step until a human is needed or it is done. */
   const advance = async (task: Task, client: Client) => {
@@ -72,6 +95,7 @@ export async function runChat(deps: ChatDeps, props: Pick<z.infer<typeof RunBody
   };
 
   const begin = async (intent: Intent, client: Client) => {
+    remember(client);
     if (intent === "summary") {
       const docs = await docsOf(client.id);
       return card("summary", (id) => summaryCard(id, client, docs));
@@ -81,12 +105,17 @@ export async function runChat(deps: ChatDeps, props: Pick<z.infer<typeof RunBody
     const task = must(
       await db
         .from("chat_tasks")
-        .insert({ client_id: client.id, goal: intent, step: intent === "upload" ? "awaiting_upload" : "processing" })
+        .insert({
+          client_id: client.id,
+          goal: intent,
+          step: intent === "upload" ? "awaiting_upload" : intent === "resolve_flags" ? "awaiting_flag" : "processing",
+        })
         .select()
         .single(),
     );
     if (!task) throw new Error("Chat task not created");
     if (intent === "upload") card("upload", (id) => uploadCard(id, client));
+    else if (intent === "resolve_flags") await nextFlag(task, client);
     else await advance(task, client);
   };
 
@@ -110,6 +139,24 @@ export async function runChat(deps: ChatDeps, props: Pick<z.infer<typeof RunBody
       if (action === "decide" && task.step === "awaiting_decision" && task.pending_document_id) {
         await deps.answerApproval({ document_id: task.pending_document_id, answer: context["answer"], note: null });
         return advance(task, client);
+      }
+      if (action === "resolve_flag" && task.step === "awaiting_flag" && task.pending_document_id) {
+        // The receipt comes from chat_tasks; the click only says which of its flags and which allowed button.
+        const answer = FlagAnswer.safeParse(context);
+        const doc = (await docsOf(client.id)).find((d) => d.id === task.pending_document_id);
+        const flag = doc?.flags.find((f) => f.id === answer.data?.flag_id && f.status === "open");
+        if (answer.success && doc && flag && isReviewable(doc) && flagChoices(flag.code).some(([c]) => c === answer.data.choice)) {
+          const note = answer.data.note?.trim() || null;
+          if (answer.data.choice === "reject") await deps.setStatus(doc.id, "rejected");
+          else if (answer.data.choice === "approve") await deps.setStatus(doc.id, "approved");
+          else if (answer.data.choice === "delete") await deleteDoc(db, doc);
+          else {
+            await updateFlag(db, doc, flag, { status: "dismissed", resolved_by: "human", note });
+            // A note teaches the agent, exactly as "OK — ignoră" with a note does in the receipt drawer.
+            if (note) await deps.learn(doc.id, note);
+          }
+        }
+        return nextFlag(task, client);
       }
       if (action === "approve_export" && task.step === "awaiting_final") {
         // Approval happens only here, as the direct result of the accountant's click, for the receipts the card marked.
@@ -153,9 +200,11 @@ export async function runChat(deps: ChatDeps, props: Pick<z.infer<typeof RunBody
     ),
   );
   const intent = TaskIntent.safeParse(out.intent);
-  if (!intent.success) return reply(out.reply);
-  const found = matchClients(clients, out.client_name);
-  const client = found.length === 1 ? found[0] : undefined;
+  // A named client replaces the remembered one; without a name the conversation stays on the current client.
+  const client = pickClient(clients, out.client_name, props.client_id);
+  if (client) remember(client);
+  if (!intent.success)
+    return reply(out.intent === "explain" && out.reply.trim() && flags.some((f) => f.id === out.flag_id) ? out.reply : HELP);
   if (!client) {
     return card("clients", (id) => clientChoiceCard(id, clients, intent.data));
   }

@@ -1,8 +1,9 @@
 import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
+import * as actions from "./actions";
 import { runCodeChecks } from "./checks";
-import { baseStatus, DOC_SELECT, must, toDoc, type Client, type Doc, type DocStatus, type Flag, type Invoice, type Line, type ProfileVersion, type Receipt } from "./receipts";
+import { DOC_SELECT, must, toDoc, type Client, type Doc, type DocStatus, type Flag, type Invoice, type Line, type ProfileVersion, type Receipt } from "./receipts";
 
 const BUCKET = "receipts";
 
@@ -49,14 +50,8 @@ export async function uploadReceipt(clientId: string, file: Blob, demoKey: strin
   return row.id;
 }
 
-export async function setStatus(ids: string[], status: DocStatus) {
-  if (ids.length) must(await supabase.from("documents").update({ status }).in("id", ids));
-}
-
-export async function deleteDoc(doc: Doc) {
-  must(await supabase.storage.from(BUCKET).remove([doc.file_path]));
-  must(await supabase.from("documents").delete().eq("id", doc.id));
-}
+export const setStatus = (ids: string[], status: DocStatus) => actions.setStatus(supabase, ids, status);
+export const deleteDoc = (doc: Doc) => actions.deleteDoc(supabase, doc);
 
 export async function saveReceiptFields(doc: Doc, patch: Partial<Receipt>) {
   const fields = Object.keys(patch);
@@ -73,13 +68,8 @@ export async function saveLines(documentId: string, lines: Line[]) {
   );
 }
 
-export async function updateFlag(doc: Doc, flag: Flag, patch: Pick<Flag, "status" | "resolved_by" | "note">) {
-  must(await supabase.from("flags").update(patch).eq("id", flag.id));
-  if (doc.status === "ok" || doc.status === "flagged") {
-    const flags = doc.flags.map((f) => (f.id === flag.id ? { ...f, ...patch } : f));
-    await setStatus([doc.id], baseStatus(flags));
-  }
-}
+export const updateFlag = (doc: Doc, flag: Flag, patch: Pick<Flag, "status" | "resolved_by" | "note">) =>
+  actions.updateFlag(supabase, doc, flag, patch);
 
 export async function saveProfile(clientId: string, profile: string, note: string | null = null) {
   must(await supabase.from("clients").update({ client_profile: profile }).eq("id", clientId));

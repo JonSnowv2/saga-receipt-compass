@@ -1,6 +1,6 @@
 // A2UI v0.8 cards sent by the chat agent, and the pure rules behind them (no network access, so tests can import it).
 import { APPROVAL_OPTIONS } from "./agents/schemas";
-import { displayState, fmtMoney, hasOpenCritical, PANEL_COLUMNS, panelCounts, type Client, type Doc } from "./receipts";
+import { displayState, fmtMoney, hasOpenCritical, isReviewable, PANEL_COLUMNS, panelCounts, type Client, type Doc, type Flag } from "./receipts";
 
 export type A2uiValue = { literalString: string } | { literalBoolean: boolean } | { path: string };
 export type A2uiComponent = { id: string; component: Record<string, Record<string, unknown>> };
@@ -17,6 +17,31 @@ export const matchClients = <C extends Pick<Client, "name">>(clients: C[], name:
   return needle ? clients.filter((c) => plain(c.name).includes(needle)) : [];
 };
 
+/** The client a chat request is about: the one it names, otherwise the one the conversation already had. */
+export const pickClient = <C extends Pick<Client, "id" | "name">>(clients: C[], name: string | null, currentId?: string): C | undefined => {
+  const found = matchClients(clients, name);
+  return found.length === 1 ? found[0] : clients.find((c) => c.id === currentId);
+};
+
+/** Open critical flags of the receipts still under review, in upload order: the chat shows one card for each. */
+export const openCritical = <D extends Pick<Doc, "status" | "flags">>(docs: D[]) =>
+  docs.filter(isReviewable).flatMap((doc) =>
+    doc.flags
+      .filter((f) => f.status === "open" && f.severity === "critical")
+      .sort((a, b) => a.code.localeCompare(b.code))
+      .map((flag) => ({ doc, flag })),
+  );
+
+export type FlagChoice = "reject" | "approve" | "delete" | "dismiss";
+const DISMISS = ["dismiss", "Ignoră (cu notă)"] as const;
+/** The buttons of a critical-flag card, by flag code. */
+export const flagChoices = (code: string): (readonly [FlagChoice, string])[] =>
+  code === "C1"
+    ? [["reject", "Respinge bonul"], ["approve", "Aprobă oricum"], DISMISS]
+    : code === "C3"
+      ? [["delete", "Șterge duplicatul"], DISMISS]
+      : [["reject", code === "C2" ? "Respinge bonul (păstrez factura)" : "Respinge bonul"], DISMISS];
+
 /** Receipts the final card offers: those ready to approve, and those with an open critical flag (approved only if ticked). */
 export const finalLists = <D extends Pick<Doc, "status" | "flags">>(docs: D[]) => {
   const open = docs.filter((d) => d.status === "ok" || d.status === "flagged");
@@ -25,6 +50,8 @@ export const finalLists = <D extends Pick<Doc, "status" | "flags">>(docs: D[]) =
 
 const label = (d: Pick<Doc, "receipt_data">) =>
   `${d.receipt_data?.supplier_name ?? "—"} · nr. ${d.receipt_data?.receipt_number ?? "—"} · ${fmtMoney(d.receipt_data?.total ?? null)} RON`;
+/** In the final card a receipt uploaded twice is marked, so two identical lines do not look like a mistake. */
+const finalLabel = (d: Doc) => label(d) + (d.flags.some((f) => f.code === "C3" && f.status === "open") ? " (duplicat)" : "");
 
 type Ui = ReturnType<typeof ui>;
 function ui(components: A2uiComponent[]) {
@@ -102,6 +129,35 @@ export const decisionCard = (surfaceId: string, doc: Pick<Doc, "id" | "receipt_d
     u.text("Business = cheltuială a firmei · Personal = nu intră în contabilitate", "caption"),
   ]);
 
+/** One open critical flag: explanation, suggested action, an optional note and the buttons allowed for its code. */
+export const flagCard = (surfaceId: string, doc: Pick<Doc, "receipt_data">, flag: Pick<Flag, "id" | "code" | "explanation" | "suggested_action">) =>
+  card(
+    surfaceId,
+    (u) => [
+      u.text(`Semnalare critică · ${flag.code}`, "h3"),
+      u.text(label(doc), "caption"),
+      u.text(flag.explanation),
+      u.text(`Acțiune sugerată: ${flag.suggested_action}`),
+      u.add("TextField", { label: { literalString: "Notă (pentru „Ignoră”)" }, text: { path: "/note" } }),
+      u.row(
+        flagChoices(flag.code).map(([choice, title], i) =>
+          u.add("Button", {
+            child: u.text(title),
+            primary: i === 0,
+            // The renderer asks before sending the action.
+            ...(choice === "delete" ? { confirm: { literalString: "Ștergerea nu poate fi anulată" } } : {}),
+            action: u.action("resolve_flag", {
+              flag_id: { literalString: flag.id },
+              choice: { literalString: choice },
+              note: { path: "/note" },
+            }),
+          }),
+        ),
+      ),
+    ],
+    [{ key: "note", valueString: "" }],
+  );
+
 /** "Aprob N bonuri OK și export SAGA?": the OK receipts are listed, the critical ones each get an unticked checkbox. */
 export function finalCard(surfaceId: string, client: Pick<Client, "id">, docs: Doc[]) {
   const { ok, critical } = finalLists(docs);
@@ -110,12 +166,12 @@ export function finalCard(surfaceId: string, client: Pick<Client, "id">, docs: D
     surfaceId,
     (u) => [
       u.text(`Aprob ${ok.length} bonuri OK și export SAGA?`, "h3"),
-      u.list(ok.map(label)),
+      u.list(ok.map(finalLabel)),
       ...(critical.length
         ? [
             u.add("Divider", {}),
             u.text("Bonuri cu semnalări critice — se aprobă doar cele bifate:"),
-            ...critical.map((d) => u.add("CheckBox", { label: { literalString: label(d) }, value: { path: selected(d) } })),
+            ...critical.map((d) => u.add("CheckBox", { label: { literalString: finalLabel(d) }, value: { path: selected(d) } })),
           ]
         : []),
       u.button(

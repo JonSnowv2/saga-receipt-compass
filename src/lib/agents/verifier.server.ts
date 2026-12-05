@@ -301,7 +301,16 @@ export async function runVerifier(body: unknown, origin: string, emit: Emit, loc
     if (props.mode === "process") {
       await processDocs(props.document_ids ?? []);
     } else if (props.mode === "chat") {
-      await runChat({ db, emit, onWait, setStatus, processDocs, answerApproval }, props);
+      await runChat(
+        {
+          db, emit, onWait, setStatus, processDocs, answerApproval,
+          learn: async (documentId, note) => {
+            const doc = await loadDoc(documentId);
+            await learn(await loadClient(doc.client_id), note, doc.id);
+          },
+        },
+        props,
+      );
     } else if (props.mode === "learn" && props.flag_id && props.note) {
       const flag = must(await db.from("flags").select("document_id").eq("id", props.flag_id).single());
       if (!flag) throw new Error("Flag not found");

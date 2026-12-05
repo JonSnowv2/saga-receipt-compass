@@ -6,3 +6,4 @@
 - [x] Test local configuration and public-client safeguards; verify a real hosted-key agent run and remove its test receipt. Full local execution with the user's Groq key remains unverified on their machine.- [x] Asistent chat screen with A2UI cards, chat_tasks steps and live feed; the seven tests run on a temporary client.
 - [ ] Not exercised in a run: "Aștept limita AI…" line, client-choice buttons, summary and explain requests.
 - [x] Demo vision: immediate saved fallback on rate limits and 12s timeout; 32 tests pass and all 9 saved results verified through A2A without Groq requests.
+- [x] Chat: remembered client, resolve_flags cards (C1/C2/C3), fixed help reply, "(duplicat)" in final card; "Aprobă oricum" and a dismissal with a note not clicked in a run.

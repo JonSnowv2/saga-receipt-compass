@@ -17,6 +17,9 @@ const AGENT_URL = "/api/public/verifier-agent/agui";
 const PUBLIC_KEY: string = import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"];
 const APPROVALS_KEY = "termen_approvals";
 const CHAT_KEY = "termen_chat";
+/** The client the Asistent conversation is about, until another one is named. */
+const CHAT_CLIENT_KEY = "termen_chat_client";
+const chatClient = () => localStorage.getItem(CHAT_CLIENT_KEY) ?? undefined;
 
 type AppState = {
   demoMode: boolean;
@@ -92,6 +95,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
               onCustomEvent: ({ event }) => {
                 if (event.name === "a2a") setAgentLog((l) => [...l, event.value as { title: string; json: unknown }]);
                 if (event.name === "a2ui") setChat((c) => [...c, { role: "a2ui", messages: event.value as A2uiMessage[] }]);
+                if (event.name === "client") localStorage.setItem(CHAT_CLIENT_KEY, (event.value as { client_id: string }).client_id);
                 if (event.name === "chat") setChat((c) => [...c, { role: "agent", text: (event.value as { text: string }).text }]);
                 // Sent only after the accountant clicked "Aprobă și exportă": build the ZIP here, as the Export screen does.
                 if (event.name === "export") {
@@ -147,7 +151,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const sendChat = useCallback(
     (text: string) => {
       setChat((c) => [...c, { role: "user", text }]);
-      startAgent({ mode: "chat", text });
+      startAgent({ mode: "chat", text, client_id: chatClient() });
     },
     [startAgent],
   );
@@ -160,7 +164,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
             : item,
         ),
       );
-      startAgent({ mode: "chat", userAction: { surfaceId, action, context } });
+      startAgent({ mode: "chat", userAction: { surfaceId, action, context }, client_id: chatClient() });
     },
     [startAgent],
   );
@@ -189,6 +193,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const resetDemo = useCallback(async () => {
     if (!(await run(resetDemoData))) return;
     setChat([]);
+    localStorage.removeItem(CHAT_CLIENT_KEY);
     setApprovals([]);
     setAgentLog([]);
   }, [run]);

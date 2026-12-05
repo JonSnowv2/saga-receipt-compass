@@ -43,9 +43,9 @@ use the editor.
 - Local server settings load through a serve-only Vite plugin; `.env.example` has empty secret fields. Why: local secrets must never enter browser bundles or Git.
 - Groq is called only from `src/lib/agents/groq.server.ts` with `GROQ_API_KEY`; model ids live there. Why: the key must never reach the browser.
 - The browser starts every run through `startAgent` in `src/components/app-context.tsx` (`@ag-ui/client` HttpAgent, queued one at a time); STATE_DELTA events refresh queries. Why: one place owns run state, log and approval cards.
-- The verifier never rejects, exports or deletes, writes client data only as a new learned profile version, and sets "approved" in one place only: applying the accountant's `approve_export` click in `chat.server.ts`. Why: decisions stay with the human.
-- Chat (`mode:"chat"` on the verifier endpoint, `src/lib/agents/chat.server.ts`): the text model only returns intent + reply; steps are code, saved in `chat_tasks`; a run never waits for a human — it sends a card and ends, and the click starts a new run that reads the step from `chat_tasks`. Why: cards must work after a reload and the AI must not drive actions.
-- Chat cards are A2UI v0.8 messages built by pure functions in `src/lib/a2ui.ts`, sent as AG-UI CUSTOM `a2ui` events and drawn by `src/components/A2ui.tsx`; chat replies are CUSTOM `chat`, and CUSTOM `export` asks the browser to build the ZIP. Why: one protocol path, testable without a backend.
+- Only an accountant's card click applied in `chat.server.ts` (`approve_export`, `resolve_flag`) approves, rejects or deletes; the verifier writes client data only as a learned profile version. Why: decisions stay with the human.
+- Chat (`mode:"chat"`, `chat.server.ts`): the text model returns only intent + reply; steps are code, saved in `chat_tasks`; a run never waits — it sends a card and ends, and the click starts a new run. Why: cards must survive a reload and the AI must not drive actions.
+- Chat cards are A2UI v0.8 messages from pure builders in `src/lib/a2ui.ts`, sent as AG-UI CUSTOM `a2ui` and drawn by `A2ui.tsx`; CUSTOM `chat` is a reply and CUSTOM `export` asks the browser for the ZIP. Why: one testable protocol path.
 - The SAGA ZIP is built in the browser by `exportSaga` (`src/lib/export.ts`), shared by the Export screen and the chat. Why: one export implementation.
 - The upload form is `UploadForm` in `UploadDialog.tsx`, shared by the dialog and the chat FilePicker card. Why: one upload path.
 - Client search (`matchesClient`), Panou counts and order (`panelCounts`, `sortForPanel`) and the C2 match (`matchingInvoice` in `src/lib/checks.ts`) are pure functions shared by every screen that needs them. Why: one rule, one place, testable without a backend.
@@ -57,3 +57,6 @@ use the editor.
 - The demo reset is `resetDemo` in `src/lib/data.ts`, wrapped in `app-context.tsx`, which also empties the chat, open questions and agent log. Why: kept cards would point at deleted receipts.
 - Runs read and judge `CONCURRENCY` receipts at once (`pooled`); code checks stay in upload order. Why: C3 needs earlier receipts.
 - During a run the browser reads data with `loadClients`/`loadDocs`, not `fetchQuery`. Why: run refreshes cancel cached fetches.
+- Receipt actions (`setStatus`, `deleteDoc`, `updateFlag`) live in `src/lib/actions.ts` with a database-client parameter, shared by screens and chat. Why: one implementation.
+- The browser keeps the chat's current client (CUSTOM `client` event → `forwardedProps.client_id`); `pickClient` chooses it. Why: the server holds no conversation state.
+- A chat request with no intent gets the fixed `HELP` text. Why: the chat must not invent answers.

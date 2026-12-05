@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { finalCard, matchClients, type A2uiMessage } from "@/lib/a2ui";
+import { finalCard, flagCard, flagChoices, matchClients, openCritical, pickClient, type A2uiMessage } from "@/lib/a2ui";
 import type { Doc, Flag } from "@/lib/receipts";
 
 const clients = [{ name: "Construcții Nord SRL (fictiv)" }, { name: "Pixel Studio SRL (fictiv)" }];
@@ -15,7 +15,18 @@ describe("chat client match", () => {
   });
 });
 
-const doc = (id: string, status: Doc["status"], severity?: Flag["severity"]): Doc => ({
+describe("chat current client", () => {
+  const known = [{ id: "c1", name: "Construcții Nord SRL (fictiv)" }, { id: "c2", name: "Pixel Studio SRL (fictiv)" }];
+  it("uses the named client, and keeps the current one when no client is named", () => {
+    expect(pickClient(known, "pixel", "c1")?.id).toBe("c2");
+    expect(pickClient(known, null, "c1")?.id).toBe("c1");
+  });
+  it("has no client, so the chat asks, only when none was named yet", () => {
+    expect(pickClient(known, null)).toBeUndefined();
+  });
+});
+
+const doc = (id: string, status: Doc["status"], severity?: Flag["severity"], code = "A1"): Doc => ({
   id,
   client_id: "c1",
   file_path: "",
@@ -23,7 +34,7 @@ const doc = (id: string, status: Doc["status"], severity?: Flag["severity"]): Do
   status,
   created_at: "",
   receipt_data: null,
-  flags: severity ? [{ severity, status: "open" } as Flag] : [],
+  flags: severity ? [{ id: `${id}-${code}`, code, severity, status: "open", explanation: "E", suggested_action: "S" } as Flag] : [],
 });
 
 describe("final approval card", () => {
@@ -56,5 +67,38 @@ describe("final approval card", () => {
         { key: "critical1", value: { path: "/selected/critical1" } },
       ],
     });
+  });
+});
+
+describe("critical flag cards", () => {
+  it("offers the buttons the accountant asked for, by flag code", () => {
+    const titles = (code: string) => flagChoices(code).map(([, title]) => title);
+    expect(titles("C1")).toEqual(["Respinge bonul", "Aprobă oricum", "Ignoră (cu notă)"]);
+    expect(titles("C2")).toEqual(["Respinge bonul (păstrez factura)", "Ignoră (cu notă)"]);
+    expect(titles("C3")).toEqual(["Șterge duplicatul", "Ignoră (cu notă)"]);
+  });
+
+  it("goes through the open critical flags of receipts still under review, one by one", () => {
+    const docs = [
+      doc("a", "flagged", "critical", "C1"),
+      doc("b", "flagged", "medium", "A3"),
+      doc("c", "rejected", "critical", "C2"),
+      doc("d", "flagged", "critical", "C3"),
+    ];
+    expect(openCritical(docs).map((x) => x.flag.id)).toEqual(["a-C1", "d-C3"]);
+  });
+
+  it("asks for confirmation only before deleting the duplicate", () => {
+    const d = doc("d", "flagged", "critical", "C3");
+    const [first] = flagCard("flag-1", d, d.flags[0]!);
+    const buttons = (first && "surfaceUpdate" in first ? first.surfaceUpdate.components : []).map((c) => c.component["Button"]);
+    expect(buttons.filter((b) => b !== undefined).map((b) => b["confirm"])).toEqual([{ literalString: "Ștergerea nu poate fi anulată" }, undefined]);
+  });
+});
+
+describe("final card duplicate", () => {
+  it('marks the receipt uploaded twice with "(duplicat)"', () => {
+    const json = JSON.stringify(finalCard("final-2", { id: "c1" }, [doc("ok1", "ok"), doc("dup", "flagged", "critical", "C3")]));
+    expect(json.match(/\(duplicat\)/g)).toHaveLength(1);
   });
 });

@@ -77,7 +77,7 @@ export const ProfileOutput = z.object({ profile: z.string().min(1) });
 export const APPROVAL_OPTIONS = ["De acord cu agentul", "Business", "Personal"] as const;
 
 /** Chat requests that code turns into steps; "explain" and "other" are answered by the reply alone. */
-export const TaskIntent = z.enum(["upload", "process", "full", "summary"]);
+export const TaskIntent = z.enum(["upload", "process", "full", "summary", "resolve_flags"]);
 /** The text model's only job in chat: understand the request and write a short reply. */
 export const ChatIntent = z.object({
   intent: z.enum([...TaskIntent.options, "explain", "other"]),
@@ -92,6 +92,13 @@ export const UserAction = z.object({
   context: z.record(z.string(), z.unknown()).default({}),
 });
 
+/** The accountant's click on a critical-flag card. */
+export const FlagAnswer = z.object({
+  flag_id: z.string(),
+  choice: z.enum(["reject", "approve", "delete", "dismiss"]),
+  note: z.string().nullish(),
+});
+
 /** What the browser sends to start a run (AG-UI RunAgentInput, only the parts used). */
 export const RunBody = z.object({
   threadId: z.string(),
@@ -102,6 +109,8 @@ export const RunBody = z.object({
       mode: z.enum(["process", "learn", "chat"]).optional(),
       text: z.string().max(1000).optional(),
       userAction: UserAction.optional(),
+      /** The client the conversation is about, remembered by the browser. */
+      client_id: z.string().optional(),
       document_ids: z.array(z.string().uuid()).optional(),
       flag_id: z.string().uuid().optional(),
       note: z.string().optional(),
