@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { pageHead } from "@/lib/head";
 
 export const Route = createFileRoute("/permisiuni")({
-  head: () => pageHead("Permisiuni", "Ce poate face agentul și ce rămâne la decizia contabilului."),
+  head: () => pageHead("Ce poate face agentul", "Ce poate face agentul și ce rămâne la decizia contabilului."),
   component: Permisiuni,
 });
 
@@ -26,7 +26,7 @@ const ROWS: [string, string, string][] = [
 function Permisiuni() {
   return (
     <div className="max-w-4xl space-y-4">
-      <h1 className="text-xl font-semibold">Permisiuni</h1>
+      <h1 className="text-xl font-semibold">Ce poate face agentul</h1>
       <div className="overflow-x-auto rounded-lg border border-border bg-card">
         <table className="w-full text-left text-sm">
           <thead className="text-xs text-muted-foreground">

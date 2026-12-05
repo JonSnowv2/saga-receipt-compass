@@ -13,14 +13,25 @@ Reguli:
 - is_fiscal_receipt este true doar dacă documentul este un bon fiscal.
 - Nu inventa niciodată valori: dacă ceva nu se vede clar, pune null.`;
 
-/** Reads one receipt: the saved result for a demo receipt in demo mode, otherwise the vision model. */
-export async function readReceipt(input: ReaderInput): Promise<ReaderOutput> {
-  if (input.demo_mode && input.demo_key) {
+/**
+ * Reads one receipt with the vision model, always. Only if that fails, and only for a demo receipt in demo mode,
+ * the saved demo result is used instead (fallback: true).
+ */
+export async function readReceipt(input: ReaderInput): Promise<{ output: ReaderOutput; fallback: boolean }> {
+  try {
+    return { output: await readWithVision(input), fallback: false };
+  } catch (e) {
+    if (!input.demo_mode || !input.demo_key) throw e;
     const saved = must(
       await db.from("demo_reader_results").select("result").eq("demo_key", input.demo_key).maybeSingle(),
     );
-    if (saved) return ReaderOutput.parse(saved.result);
+    if (!saved) throw e;
+    console.error("reader: vision read failed, using the saved demo result", e);
+    return { output: ReaderOutput.parse(saved.result), fallback: true };
   }
+}
+
+async function readWithVision(input: ReaderInput): Promise<ReaderOutput> {
   return ReaderOutput.parse(
     await groqJson(VISION_MODEL, [
       { role: "system", content: PROMPT },

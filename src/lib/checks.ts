@@ -21,6 +21,21 @@ export type CheckContext = {
 const cui = (s: string | null) => (s ?? "").replace(/\s/g, "").toUpperCase().replace(/^RO/, "");
 const daysApart = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) / 86_400_000;
 
+/** C2 Dublură bon–factură: the invoice with the same supplier, date ±2 days, total ±1%. */
+export function matchingInvoice<I extends CheckContext["invoices"][number]>(
+  r: Pick<Receipt, "supplier_cui" | "receipt_date" | "total">,
+  invoices: I[],
+): I | undefined {
+  const { receipt_date: date, total } = r;
+  if (!date || total == null) return undefined;
+  return invoices.find(
+    (i) =>
+      cui(i.supplier_cui) === cui(r.supplier_cui) &&
+      daysApart(i.issue_date, date) <= 2 &&
+      Math.abs(i.total - total) <= i.total * 0.01,
+  );
+}
+
 export function codeChecks(r: Receipt, ctx: CheckContext): CheckFlag[] {
   const flags: CheckFlag[] = [];
   const add = (code: CheckFlag["code"], explanation: string, suggested_action: string) =>
@@ -30,17 +45,7 @@ export function codeChecks(r: Receipt, ctx: CheckContext): CheckFlag[] {
   if (!cui(r.buyer_cui) || cui(r.buyer_cui) !== cui(ctx.clientCui))
     add("C1", "TVA nedeductibil fără CUI-ul firmei pe bon.", "Cere bon sau factură cu CUI.");
 
-  // C2 Dublură bon–factură: same supplier, date ±2 days, total ±1%
-  const { receipt_date: date, total } = r;
-  const invoice =
-    date && total != null
-      ? ctx.invoices.find(
-          (i) =>
-            cui(i.supplier_cui) === cui(r.supplier_cui) &&
-            daysApart(i.issue_date, date) <= 2 &&
-            Math.abs(i.total - total) <= i.total * 0.01,
-        )
-      : undefined;
+  const invoice = matchingInvoice(r, ctx.invoices);
   if (invoice) add("C2", `Achiziția apare și pe factura ${invoice.number}.`, "Înregistrează doar factura.");
 
   // C3 Bon duplicat: only the later upload is flagged

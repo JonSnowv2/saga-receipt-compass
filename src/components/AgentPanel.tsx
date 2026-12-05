@@ -70,6 +70,14 @@ export function AgentPanel() {
     <aside aria-label="Panou agent" className="sticky top-0 flex h-screen w-[360px] shrink-0 flex-col border-l border-border bg-card">
       <header className="flex items-center justify-between border-b border-border px-4 py-3">
         <h2 className="text-base font-semibold">Panou agent</h2>
+        <a
+          href="/api/public/reader-agent/.well-known/agent-card.json"
+          target="_blank"
+          rel="noreferrer"
+          className="ml-auto mr-2 text-xs text-primary underline"
+        >
+          Agent card Termen Reader
+        </a>
         <button type="button" aria-label="Închide panoul agentului" onClick={() => setAgentOpen(false)} className="rounded-lg p-1 hover:bg-muted">
           <X className="size-4" />
         </button>
@@ -90,9 +98,20 @@ export function AgentPanel() {
       )}
       {agentLog.length ? (
         <ol className="space-y-1.5 text-sm">
-          {agentLog.map((line, i) => (
-            <li key={i} className="border-l-2 border-border pl-2">{line}</li>
-          ))}
+          {agentLog.map((line, i) =>
+            typeof line === "string" ? (
+              <li key={i} className="border-l-2 border-border pl-2">{line}</li>
+            ) : (
+              <li key={i} className="rounded-lg border border-border">
+                <details>
+                  <summary className="cursor-pointer px-2 py-1.5 text-xs font-medium">{line.title}</summary>
+                  <pre className="max-h-64 overflow-auto border-t border-border p-2 font-mono text-xs">
+                    {JSON.stringify(line.json, null, 2)}
+                  </pre>
+                </details>
+              </li>
+            ),
+          )}
         </ol>
       ) : (
         <p className="text-sm text-muted-foreground">Nicio activitate a agentului.</p>

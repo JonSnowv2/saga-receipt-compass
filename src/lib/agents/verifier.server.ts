@@ -59,6 +59,8 @@ export async function runVerifier(body: unknown, origin: string, emit: Emit): Pr
     emit({ type: EventType.TEXT_MESSAGE_CONTENT, messageId, delta: text });
     emit({ type: EventType.TEXT_MESSAGE_END, messageId });
   };
+  /** One A2A exchange, shown in the agent panel as an expandable card. */
+  const a2a = (title: string, json: unknown) => emit({ type: EventType.CUSTOM, name: "a2a", value: { title, json } });
   const setStatus = async (documentId: string, status: DocStatus) => {
     must(await db.from("documents").update({ status }).eq("id", documentId));
     emit({ type: EventType.STATE_DELTA, delta: [{ op: "add", path: `/${documentId}`, value: status }] });
@@ -88,35 +90,41 @@ export async function runVerifier(body: unknown, origin: string, emit: Emit): Pr
   const read = async (doc: Doc) => {
     const signed = must(await db.storage.from("receipts").createSignedUrl(doc.file_path, 300));
     if (!signed) throw new Error("No signed URL");
-    say("Cerere A2A trimisă către Termen Reader");
+    const request = (imageUrl: string) => ({
+      jsonrpc: "2.0",
+      id: crypto.randomUUID(),
+      method: "message/send",
+      params: {
+        message: {
+          kind: "message",
+          role: "user",
+          messageId: crypto.randomUUID(),
+          parts: [
+            { kind: "data", data: { document_id: doc.id, image_url: imageUrl, demo_key: doc.demo_key, demo_mode: props.demo_mode } },
+          ],
+        },
+      },
+    });
+    const body = request(signed.signedUrl);
+    // The card shows the request with the image link cut short, so the temporary access token is not displayed.
+    a2a("Verifier → Termen Reader · message/send", {
+      ...body,
+      params: request(`${signed.signedUrl.split("?")[0]?.slice(0, 60)}…`).params,
+    });
     const res = await fetch(`${origin}/api/public/reader-agent`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${process.env["SUPABASE_SERVICE_ROLE_KEY"]}`,
       },
-      body: JSON.stringify({
-        jsonrpc: "2.0",
-        id: crypto.randomUUID(),
-        method: "message/send",
-        params: {
-          message: {
-            kind: "message",
-            role: "user",
-            messageId: crypto.randomUUID(),
-            parts: [
-              {
-                kind: "data",
-                data: { document_id: doc.id, image_url: signed.signedUrl, demo_key: doc.demo_key, demo_mode: props.demo_mode },
-              },
-            ],
-          },
-        },
-      }),
+      body: JSON.stringify(body),
     });
     if (!res.ok) throw new Error(`Reader agent answered ${res.status}`);
-    const out = ReaderOutput.parse(A2AResponse.parse(await res.json()).result.artifacts[0]?.parts[0]?.data);
-    say("Răspuns A2A primit");
+    const json: unknown = await res.json();
+    const { result } = A2AResponse.parse(json);
+    const out = ReaderOutput.parse(result.artifacts[0]?.parts[0]?.data);
+    a2a("Termen Reader → Verifier · task completed", json);
+    if (result.metadata?.fallback) say("Rezultat de rezervă folosit");
 
     // Never overwrite a field the accountant corrected or a line they overrode.
     const prev = doc.receipt_data;

@@ -1,0 +1,1 @@
+ALTER TABLE public.invoices ADD COLUMN supplier_name text NOT NULL DEFAULT '';

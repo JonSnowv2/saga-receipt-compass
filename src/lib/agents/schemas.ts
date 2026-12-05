@@ -43,6 +43,7 @@ export const A2AResponse = z.object({
   result: z.object({
     kind: z.literal("task"),
     status: z.object({ state: z.literal("completed") }),
+    metadata: z.object({ fallback: z.boolean() }).optional(),
     artifacts: z.array(z.object({ parts: z.array(z.object({ kind: z.literal("data"), data: z.unknown() })) })).min(1),
   }),
 });

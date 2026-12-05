@@ -11,8 +11,10 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ExportRouteImport } from './routes/export'
+import { Route as FacturiRouteImport } from './routes/facturi'
 import { Route as PermisiuniRouteImport } from './routes/permisiuni'
 import { Route as RevizuireRouteImport } from './routes/revizuire'
+import { Route as ClientCuiRouteImport } from './routes/client.$cui'
 import { Route as ApiPublicReaderAgentRouteImport } from './routes/api/public/reader-agent'
 import { Route as ApiPublicVerifierAgentAguiRouteImport } from './routes/api/public/verifier-agent/agui'
 import { Route as ApiPublicReaderAgentDotwellKnownAgentCardDotjsonRouteImport } from './routes/api/public/reader-agent_.[.]well-known.agent-card[.]json'
@@ -27,6 +29,11 @@ const ExportRoute = ExportRouteImport.update({
   path: '/export',
   getParentRoute: () => rootRouteImport,
 } as any)
+const FacturiRoute = FacturiRouteImport.update({
+  id: '/facturi',
+  path: '/facturi',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PermisiuniRoute = PermisiuniRouteImport.update({
   id: '/permisiuni',
   path: '/permisiuni',
@@ -35,6 +42,11 @@ const PermisiuniRoute = PermisiuniRouteImport.update({
 const RevizuireRoute = RevizuireRouteImport.update({
   id: '/revizuire',
   path: '/revizuire',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ClientCuiRoute = ClientCuiRouteImport.update({
+  id: '/client/$cui',
+  path: '/client/$cui',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPublicReaderAgentRoute = ApiPublicReaderAgentRouteImport.update({
@@ -58,8 +70,10 @@ const ApiPublicReaderAgentDotwellKnownAgentCardDotjsonRoute =
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/export': typeof ExportRoute
+  '/facturi': typeof FacturiRoute
   '/permisiuni': typeof PermisiuniRoute
   '/revizuire': typeof RevizuireRoute
+  '/client/$cui': typeof ClientCuiRoute
   '/api/public/reader-agent': typeof ApiPublicReaderAgentRoute
   '/api/public/verifier-agent/agui': typeof ApiPublicVerifierAgentAguiRoute
   '/api/public/reader-agent/.well-known/agent-card.json': typeof ApiPublicReaderAgentDotwellKnownAgentCardDotjsonRoute
@@ -67,8 +81,10 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/export': typeof ExportRoute
+  '/facturi': typeof FacturiRoute
   '/permisiuni': typeof PermisiuniRoute
   '/revizuire': typeof RevizuireRoute
+  '/client/$cui': typeof ClientCuiRoute
   '/api/public/reader-agent': typeof ApiPublicReaderAgentRoute
   '/api/public/verifier-agent/agui': typeof ApiPublicVerifierAgentAguiRoute
   '/api/public/reader-agent/.well-known/agent-card.json': typeof ApiPublicReaderAgentDotwellKnownAgentCardDotjsonRoute
@@ -77,8 +93,10 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/export': typeof ExportRoute
+  '/facturi': typeof FacturiRoute
   '/permisiuni': typeof PermisiuniRoute
   '/revizuire': typeof RevizuireRoute
+  '/client/$cui': typeof ClientCuiRoute
   '/api/public/reader-agent': typeof ApiPublicReaderAgentRoute
   '/api/public/verifier-agent/agui': typeof ApiPublicVerifierAgentAguiRoute
   '/api/public/reader-agent_/.well-known/agent-card.json': typeof ApiPublicReaderAgentDotwellKnownAgentCardDotjsonRoute
@@ -88,8 +106,10 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/export'
+    | '/facturi'
     | '/permisiuni'
     | '/revizuire'
+    | '/client/$cui'
     | '/api/public/reader-agent'
     | '/api/public/verifier-agent/agui'
     | '/api/public/reader-agent/.well-known/agent-card.json'
@@ -97,8 +117,10 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/export'
+    | '/facturi'
     | '/permisiuni'
     | '/revizuire'
+    | '/client/$cui'
     | '/api/public/reader-agent'
     | '/api/public/verifier-agent/agui'
     | '/api/public/reader-agent/.well-known/agent-card.json'
@@ -106,8 +128,10 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/export'
+    | '/facturi'
     | '/permisiuni'
     | '/revizuire'
+    | '/client/$cui'
     | '/api/public/reader-agent'
     | '/api/public/verifier-agent/agui'
     | '/api/public/reader-agent_/.well-known/agent-card.json'
@@ -116,8 +140,10 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ExportRoute: typeof ExportRoute
+  FacturiRoute: typeof FacturiRoute
   PermisiuniRoute: typeof PermisiuniRoute
   RevizuireRoute: typeof RevizuireRoute
+  ClientCuiRoute: typeof ClientCuiRoute
   ApiPublicReaderAgentRoute: typeof ApiPublicReaderAgentRoute
   ApiPublicVerifierAgentAguiRoute: typeof ApiPublicVerifierAgentAguiRoute
   ApiPublicReaderAgentDotwellKnownAgentCardDotjsonRoute: typeof ApiPublicReaderAgentDotwellKnownAgentCardDotjsonRoute
@@ -139,6 +165,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ExportRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/facturi': {
+      id: '/facturi'
+      path: '/facturi'
+      fullPath: '/facturi'
+      preLoaderRoute: typeof FacturiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/permisiuni': {
       id: '/permisiuni'
       path: '/permisiuni'
@@ -151,6 +184,13 @@ declare module '@tanstack/react-router' {
       path: '/revizuire'
       fullPath: '/revizuire'
       preLoaderRoute: typeof RevizuireRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/client/$cui': {
+      id: '/client/$cui'
+      path: '/client/$cui'
+      fullPath: '/client/$cui'
+      preLoaderRoute: typeof ClientCuiRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/public/reader-agent': {
@@ -180,8 +220,10 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ExportRoute: ExportRoute,
+  FacturiRoute: FacturiRoute,
   PermisiuniRoute: PermisiuniRoute,
   RevizuireRoute: RevizuireRoute,
+  ClientCuiRoute: ClientCuiRoute,
   ApiPublicReaderAgentRoute: ApiPublicReaderAgentRoute,
   ApiPublicVerifierAgentAguiRoute: ApiPublicVerifierAgentAguiRoute,
   ApiPublicReaderAgentDotwellKnownAgentCardDotjsonRoute:

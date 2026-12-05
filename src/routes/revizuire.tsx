@@ -1,12 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 import { useApp } from "@/components/app-context";
+import { ClientSelect, useClient } from "@/components/ClientSelect";
 import { DocumentDrawer } from "@/components/DocumentDrawer";
 import { Btn, Confirm, StatusChip } from "@/components/ui-kit";
-import { clientsQuery, deleteDoc, docsQuery, setStatus } from "@/lib/data";
+import { deleteDoc, docsQuery, setStatus } from "@/lib/data";
 import { pageHead } from "@/lib/head";
-import { baseStatus, displayState, fmtDate, fmtMoney, hasOpenCritical, isReviewable, shortName, sortForReview, type Doc } from "@/lib/receipts";
+import { baseStatus, displayState, fmtDate, fmtMoney, hasOpenCritical, isReviewable, sortForReview, type Doc } from "@/lib/receipts";
 
 export const Route = createFileRoute("/revizuire")({
   validateSearch: (s: Record<string, unknown>): { client?: string } =>
@@ -19,13 +20,12 @@ const HEAD = ["Stare", "Data", "Furnizor", "CUI furnizor", "Nr. bon", "Total (RO
 
 function Revizuire() {
   const { run } = useApp();
-  const search = Route.useSearch();
-  const clients = useQuery(clientsQuery).data ?? [];
+  const navigate = Route.useNavigate();
+  const { clients, client } = useClient(Route.useSearch().client);
   const allDocs = useQuery(docsQuery).data ?? [];
   const [openId, setOpenId] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<{ text: string; action: () => void } | null>(null);
 
-  const client = clients.find((c) => c.cui === search.client) ?? clients[0];
   const docs = sortForReview(allDocs.filter((d) => d.client_id === client?.id));
   const opened = docs.find((d) => d.id === openId);
   const allOk = docs.filter((d) => displayState(d) === "ok");
@@ -48,20 +48,7 @@ function Revizuire() {
     <div className="space-y-4">
       <h1 className="text-xl font-semibold">Revizuire</h1>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div role="tablist" className="flex gap-1">
-          {clients.map((c) => (
-            <Link
-              key={c.id}
-              to="/revizuire"
-              search={{ client: c.cui }}
-              role="tab"
-              aria-selected={c.id === client?.id}
-              className={`rounded-lg border px-3 py-1.5 text-sm font-medium ${c.id === client?.id ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card"}`}
-            >
-              {shortName(c.name)}
-            </Link>
-          ))}
-        </div>
+        <ClientSelect clients={clients} client={client} onSelect={(cui) => void navigate({ search: { client: cui } })} />
         <Btn disabled={!allOk.length} onClick={() => void run(() => setStatus(allOk.map((d) => d.id), "approved"))}>
           Aprobă toate OK
         </Btn>

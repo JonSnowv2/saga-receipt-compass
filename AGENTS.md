@@ -41,3 +41,8 @@ use the editor.
 - Groq is called only from `src/lib/agents/groq.server.ts` with `GROQ_API_KEY`; model ids live there. Why: the key must never reach the browser.
 - The browser starts every run through `startAgent` in `src/components/app-context.tsx` (`@ag-ui/client` HttpAgent, queued one at a time); STATE_DELTA events refresh queries. Why: one place owns run state, log and approval cards.
 - The verifier never approves, rejects, exports or deletes, and writes client data only as a new learned profile version. Why: the brief keeps decisions with the human.
+- Client search (`matchesClient`), Panou counts and order (`panelCounts`, `sortForPanel`) and the C2 match (`matchingInvoice` in `src/lib/checks.ts`) are pure functions shared by every screen that needs them. Why: one rule, one place, testable without a backend.
+- Revizuire and Facturi pick their client through `useClient` + `ClientSelect` (`src/components/ClientSelect.tsx`): URL `client` param first, then the last client stored in the browser. Why: the selection must be linkable and remembered.
+- The reader always calls the vision model; the saved demo result is only a fallback after a failure, reported as `result.metadata.fallback` in the A2A response. Why: the user wants the read to be real in demo mode too.
+- A2A exchanges reach the agent panel as AG-UI CUSTOM events named `a2a` ({title, json}); the request copy has the image link cut before its token. Why: the panel shows the protocol without exposing temporary access links.
+- Uploaded photos are resized in the browser (`toJpeg` in `UploadDialog.tsx`) before storage; generated demo receipts stay PNG. Why: phone photos are large, demo images are already small.

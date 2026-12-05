@@ -182,6 +182,7 @@ export type Database = {
           issue_date: string
           number: string
           supplier_cui: string
+          supplier_name: string
           total: number
         }
         ComputedFields: never
@@ -191,6 +192,7 @@ export type Database = {
           issue_date: string
           number: string
           supplier_cui: string
+          supplier_name?: string
           total: number
         }
         Update: {
@@ -199,6 +201,7 @@ export type Database = {
           issue_date?: string
           number?: string
           supplier_cui?: string
+          supplier_name?: string
           total?: number
         }
         Relationships: [

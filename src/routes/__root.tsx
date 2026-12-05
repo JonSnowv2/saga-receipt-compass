@@ -8,7 +8,7 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { Bot, ClipboardCheck, FileDown, LayoutDashboard, LogOut, ShieldCheck, X } from "lucide-react";
+import { Bot, ClipboardCheck, FileDown, FileText, Info, LayoutDashboard, LogOut, X } from "lucide-react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 
 import { AppProvider, useApp } from "../components/app-context";
@@ -135,8 +135,8 @@ const DEMO_PASSWORD = "demo2026";
 const NAV = [
   { to: "/", label: "Panou", Icon: LayoutDashboard },
   { to: "/revizuire", label: "Revizuire", Icon: ClipboardCheck },
+  { to: "/facturi", label: "Facturi", Icon: FileText },
   { to: "/export", label: "Export", Icon: FileDown },
-  { to: "/permisiuni", label: "Permisiuni", Icon: ShieldCheck },
 ] as const;
 
 function Login({ onLogin }: { onLogin: () => void }) {
@@ -180,7 +180,7 @@ function Shell({ onLogout }: { onLogout: () => void }) {
   const { demoMode, setDemoMode, agentRunning, agentOpen, setAgentOpen, error, clearError } = useApp();
   return (
     <div className="flex min-h-screen">
-      <nav className="w-48 shrink-0 border-r border-border bg-card">
+      <nav className="sticky top-0 flex h-screen w-48 shrink-0 flex-col border-r border-border bg-card">
         <div className="px-4 py-4 text-base font-semibold tracking-wide">TERMEN</div>
         {NAV.map(({ to, label, Icon }) => (
           <Link
@@ -195,6 +195,14 @@ function Shell({ onLogout }: { onLogout: () => void }) {
           </Link>
         ))}
         <p className="mt-6 px-4 font-mono text-xs text-muted-foreground">Decembrie 2026</p>
+        <Link
+          to="/permisiuni"
+          className="mt-auto flex items-center gap-1.5 px-4 py-3 text-xs text-muted-foreground hover:text-foreground"
+          activeProps={{ className: "text-foreground!" }}
+        >
+          <Info className="size-3.5" />
+          Ce poate face agentul
+        </Link>
       </nav>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex flex-wrap items-center justify-end gap-3 border-b border-border bg-card px-4 py-2 text-sm">

@@ -7,7 +7,24 @@ import { ReceiptSvg, svgToPng } from "./ReceiptSvg";
 import { Btn, Modal } from "./ui-kit";
 
 const MAX_FILES = 10;
-const TYPES = ["image/jpeg", "image/png"];
+const MAX_SIDE = 1600;
+
+/** Shrinks a photo in the browser to at most 1600 px on its longer side and saves it as JPEG (quality 0.85). */
+async function toJpeg(file: Blob): Promise<Blob> {
+  const img = await createImageBitmap(file);
+  const scale = Math.min(1, MAX_SIDE / Math.max(img.width, img.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(img.width * scale);
+  canvas.height = Math.round(img.height * scale);
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Canvas not available");
+  ctx.fillStyle = "#FFFFFF";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  return new Promise((resolve, reject) =>
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("JPEG conversion failed"))), "image/jpeg", 0.85),
+  );
+}
 type Item = { blob: Blob; demoKey: string | null };
 
 export function UploadDialog({ client, onClose }: { client: Client; onClose: () => void }) {
@@ -22,7 +39,7 @@ export function UploadDialog({ client, onClose }: { client: Client; onClose: () 
 
   const pick = (list: File[]) => {
     if (list.length > MAX_FILES) setMessage(`Poți încărca cel mult ${MAX_FILES} bonuri odată.`);
-    else if (list.some((f) => !TYPES.includes(f.type))) setMessage("Sunt acceptate doar imagini JPG sau PNG.");
+    else if (list.some((f) => !f.type.startsWith("image/"))) setMessage("Sunt acceptate doar imagini.");
     else {
       setMessage(null);
       setFiles(list);
@@ -58,10 +75,11 @@ export function UploadDialog({ client, onClose }: { client: Client; onClose: () 
   return (
     <Modal title={`Încarcă bonuri — ${client.name}`} onClose={onClose}>
       <label className="block text-sm">
-        <span className="text-muted-foreground">Imagini JPG sau PNG, cel mult {MAX_FILES}</span>
+        <span className="text-muted-foreground">Fotografii sau imagini, cel mult {MAX_FILES}</span>
         <input
           type="file"
-          accept={TYPES.join(",")}
+          accept="image/*"
+          capture="environment"
           multiple
           className="mt-2 block w-full text-sm"
           onChange={(e) => pick([...(e.target.files ?? [])])}
@@ -96,7 +114,7 @@ export function UploadDialog({ client, onClose }: { client: Client; onClose: () 
         <Btn
           variant="primary"
           disabled={!files.length || !!progress}
-          onClick={() => send(async () => files.map((blob) => ({ blob, demoKey: null })))}
+          onClick={() => send(() => Promise.all(files.map(async (f) => ({ blob: await toJpeg(f), demoKey: null }))))}
         >
           Încarcă
         </Btn>

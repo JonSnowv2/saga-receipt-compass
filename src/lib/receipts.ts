@@ -77,6 +77,16 @@ export type ProfileVersion = {
   created_at: string;
 };
 
+export type Invoice = {
+  id: string;
+  client_id: string;
+  supplier_name: string;
+  supplier_cui: string;
+  number: string;
+  issue_date: string;
+  total: number;
+};
+
 /** Throws on a failed database call, otherwise returns its data. */
 export const must = <T>(r: { data: T; error: unknown }): T => {
   if (r.error) throw r.error;
@@ -121,3 +131,31 @@ export const shortName = (name: string) => name.replace(/ SRL.*$/, "");
 export const fmtDate = (iso: string | null) =>
   iso ? iso.slice(0, 10).split("-").reverse().join(".") : "—";
 export const fmtMoney = (n: number | null) => (n == null ? "—" : n.toFixed(2));
+
+/** Panou columns: each receipt is counted once, under the state its Stare chip shows. */
+export const PANEL_COLUMNS = [
+  ["processing", "În procesare"],
+  ["needs_decision", "Necesită decizie"],
+  ["flagged", "Semnalate"],
+  ["critical", "Critice"],
+  ["approved", "Aprobate"],
+  ["exported", "Exportate"],
+] as const satisfies readonly (readonly [DisplayState, string])[];
+export type PanelCounts = Record<(typeof PANEL_COLUMNS)[number][0], number>;
+
+export const panelCounts = (docs: Pick<Doc, "status" | "flags">[]): PanelCounts => {
+  const states = docs.map(displayState);
+  return Object.fromEntries(PANEL_COLUMNS.map(([k]) => [k, states.filter((s) => s === k).length])) as PanelCounts;
+};
+
+/** Panou order: most Critice first, then most Necesită decizie. */
+export const sortForPanel = <T extends { counts: PanelCounts }>(rows: T[]): T[] =>
+  [...rows].sort(
+    (a, b) => b.counts.critical - a.counts.critical || b.counts.needs_decision - a.counts.needs_decision,
+  );
+
+/** Client search: part of the name or of the CUI, ignoring case. */
+export const matchesClient = (c: Pick<Client, "name" | "cui">, q: string) => {
+  const needle = q.trim().toLowerCase();
+  return c.name.toLowerCase().includes(needle) || c.cui.toLowerCase().includes(needle);
+};

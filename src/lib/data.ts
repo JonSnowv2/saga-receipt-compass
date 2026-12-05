@@ -2,7 +2,7 @@ import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 import { runCodeChecks } from "./checks";
-import { baseStatus, DOC_SELECT, must, toDoc, type Client, type Doc, type DocStatus, type Flag, type Line, type ProfileVersion, type Receipt } from "./receipts";
+import { baseStatus, DOC_SELECT, must, toDoc, type Client, type Doc, type DocStatus, type Flag, type Invoice, type Line, type ProfileVersion, type Receipt } from "./receipts";
 
 const BUCKET = "receipts";
 
@@ -23,6 +23,11 @@ export const versionsQuery = queryOptions({
     must(
       await supabase.from("client_profile_versions").select("*").order("created_at", { ascending: false }),
     ) as ProfileVersion[],
+});
+
+export const invoicesQuery = queryOptions({
+  queryKey: ["invoices"],
+  queryFn: async () => must(await supabase.from("invoices").select("*").order("issue_date")) as Invoice[],
 });
 
 /** Temporary link to a receipt image (5 minutes). */

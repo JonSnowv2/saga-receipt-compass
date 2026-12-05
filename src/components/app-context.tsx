@@ -3,6 +3,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 export type Approval = { toolCallId: string; document_id: string; question: string; options: string[] };
+/** A line the agent wrote, or one A2A exchange shown as an expandable card. */
+export type LogItem = string | { title: string; json: unknown };
 type ToolResult = { toolCallId: string; content: { document_id: string; answer: string; note: string | null } };
 
 const AGENT_URL = "/api/public/verifier-agent/agui";
@@ -13,8 +15,8 @@ type AppState = {
   demoMode: boolean;
   setDemoMode: (v: boolean) => void;
   agentRunning: boolean;
-  /** Lines the agent wrote during its runs, oldest first. */
-  agentLog: string[];
+  /** What the agent wrote during its runs, oldest first. */
+  agentLog: LogItem[];
   /** Questions the agent is waiting on. */
   approvals: Approval[];
   /** Starts a verifier run; runs are queued one after another. */
@@ -36,7 +38,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [agentRunning, setAgentRunning] = useState(false);
   const [agentOpen, setAgentOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [agentLog, setAgentLog] = useState<string[]>([]);
+  const [agentLog, setAgentLog] = useState<LogItem[]>([]);
   // Open questions survive a reload; this provider only mounts in the browser, after the login gate.
   const [approvals, setApprovals] = useState<Approval[]>(
     () => JSON.parse(localStorage.getItem(APPROVALS_KEY) ?? "[]") as Approval[],
@@ -67,7 +69,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
             {
               onTextMessageStartEvent: () => setAgentLog((l) => [...l, ""]),
               onTextMessageContentEvent: ({ event }) =>
-                setAgentLog((l) => [...l.slice(0, -1), (l[l.length - 1] ?? "") + event.delta]),
+                setAgentLog((l) => {
+                  const last = l[l.length - 1];
+                  return typeof last === "string" ? [...l.slice(0, -1), last + event.delta] : l;
+                }),
+              onCustomEvent: ({ event }) => {
+                if (event.name === "a2a") setAgentLog((l) => [...l, event.value as { title: string; json: unknown }]);
+              },
               // Every document status change arrives as a state delta: refresh tables and counts.
               onStateDeltaEvent: () => void queryClient.invalidateQueries(),
               onToolCallEndEvent: ({ event, toolCallName, toolCallArgs }) => {

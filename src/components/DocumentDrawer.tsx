@@ -1,8 +1,10 @@
 import { useQuery } from "@tanstack/react-query";
 import { AlertTriangle, X } from "lucide-react";
+import { Link } from "@tanstack/react-router";
 import { useState } from "react";
-import { saveLines, saveReceiptFields, signedUrlQuery, updateFlag } from "@/lib/data";
-import { fmtMoney, isReviewable, type Doc, type Flag, type Line, type Receipt } from "@/lib/receipts";
+import { matchingInvoice } from "@/lib/checks";
+import { invoicesQuery, saveLines, saveReceiptFields, signedUrlQuery, updateFlag } from "@/lib/data";
+import { fmtDate, fmtMoney, isReviewable, type Doc, type Flag, type Line, type Receipt } from "@/lib/receipts";
 import { useApp } from "./app-context";
 import { Btn, Drawer, StatusChip } from "./ui-kit";
 import { displayState } from "@/lib/receipts";
@@ -48,6 +50,7 @@ function FieldsForm({ doc, receipt }: { doc: Doc; receipt: Receipt }) {
 
   return (
     <section>
+      <p className="mb-2 text-xs font-medium text-primary">Citit de Termen Reader (AI) prin A2A</p>
       <div className="grid grid-cols-2 gap-3">
         {FIELDS.map(([k, label, type]) => (
           <label key={k} className="text-xs text-muted-foreground">
@@ -135,6 +138,12 @@ function FlagCard({ doc, flag }: { doc: Doc; flag: Flag }) {
   const critical = flag.severity === "critical";
   const byAgent = flag.status === "resolved" && flag.resolved_by === "agent";
   const Icon = critical ? X : AlertTriangle;
+  // A C2 flag shows the invoice it matched.
+  const invoices = useQuery({ ...invoicesQuery, enabled: flag.code === "C2" }).data ?? [];
+  const invoice =
+    flag.code === "C2" && doc.receipt_data
+      ? matchingInvoice(doc.receipt_data, invoices.filter((i) => i.client_id === doc.client_id))
+      : undefined;
 
   return (
     <li className="rounded-lg border border-border p-3 text-sm">
@@ -147,6 +156,14 @@ function FlagCard({ doc, flag }: { doc: Doc; flag: Flag }) {
         </span>
       </div>
       <p className="mt-1.5">{flag.explanation}</p>
+      {invoice && (
+        <p className="mt-1.5 rounded-lg border border-border px-2 py-1.5">
+          Factura <span className="font-mono">{invoice.number}</span> · {invoice.supplier_name} ·{" "}
+          <span className="font-mono">{fmtDate(invoice.issue_date)}</span> ·{" "}
+          <span className="font-mono">{fmtMoney(invoice.total)}</span> RON ·{" "}
+          <Link to="/facturi" className="text-primary underline">Vezi în Facturi</Link>
+        </p>
+      )}
       {flag.suggested_action && (
         <p className="mt-1 text-muted-foreground">
           <span className="font-medium text-foreground">Acțiune sugerată:</span> {flag.suggested_action}

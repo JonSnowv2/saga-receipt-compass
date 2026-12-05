@@ -8,6 +8,13 @@
       "when": 1796473159221,
       "tag": "0000_termen_schema",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796475963404,
+      "tag": "0001_invoices_supplier_name",
+      "breakpoints": true
     }
   ]
 }

@@ -19,7 +19,7 @@ export const Route = createFileRoute("/api/public/reader-agent")({
 
         try {
           const { readReceipt } = await import("@/lib/agents/reader.server");
-          const output = await readReceipt(input.data);
+          const { output, fallback } = await readReceipt(input.data);
           return Response.json({
             jsonrpc: "2.0",
             id: rpc.data.id,
@@ -28,6 +28,8 @@ export const Route = createFileRoute("/api/public/reader-agent")({
               id: crypto.randomUUID(),
               contextId: input.data.document_id,
               status: { state: "completed" },
+              // true when the vision model failed and the saved demo result was returned instead
+              metadata: { fallback },
               artifacts: [{ artifactId: crypto.randomUUID(), parts: [{ kind: "data", data: output }] }],
             },
           });

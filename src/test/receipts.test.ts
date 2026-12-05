@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { baseStatus, displayState, sortForReview, type Doc, type Flag, type Receipt } from "@/lib/receipts";
+import { baseStatus, displayState, matchesClient, panelCounts, sortForPanel, sortForReview, type Doc, type Flag, type Receipt } from "@/lib/receipts";
 import { codeChecks } from "@/lib/checks";
 import { SAGA_LINE_FIELDS, sagaFileName, sagaXml } from "@/lib/saga";
 
@@ -117,5 +117,27 @@ describe("code checks", () => {
       ["C3", "Bon încărcat de două ori.", "Șterge duplicatul."],
     ]);
     expect(codes({ ...receipt, receipt_number: "7002" }, { ...ctx, earlier })).toEqual([]);
+  });
+});
+
+describe("Panou", () => {
+  const counts = (critical: number, needs_decision: number) => ({
+    counts: { processing: 0, needs_decision, flagged: 0, critical, approved: 0, exported: 0 },
+  });
+
+  it("sorts clients by Critice descending, then Necesită decizie descending", () => {
+    const sorted = sortForPanel([counts(0, 5), counts(2, 0), counts(2, 3), counts(0, 1)]);
+    expect(sorted.map((r) => [r.counts.critical, r.counts.needs_decision])).toEqual([[2, 3], [2, 0], [0, 5], [0, 1]]);
+  });
+
+  it("counts each receipt once, under the state its chip shows", () => {
+    expect(
+      panelCounts([doc("flagged", [flag("critical")]), doc("flagged", [flag("medium")]), doc("needs_decision"), doc("approved"), doc("ok")]),
+    ).toEqual({ processing: 0, needs_decision: 1, flagged: 1, critical: 1, approved: 1, exported: 0 });
+  });
+
+  it("finds a client by part of its name or CUI", () => {
+    const c = { name: "Construcții Nord SRL (fictiv)", cui: "RO10000001" };
+    expect([matchesClient(c, "nord"), matchesClient(c, "0001"), matchesClient(c, "pixel"), matchesClient(c, "")]).toEqual([true, true, false, true]);
   });
 });
