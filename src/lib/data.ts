@@ -2,13 +2,9 @@ import { queryOptions } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 import { runCodeChecks } from "./checks";
-import { baseStatus, type Client, type Doc, type DocStatus, type Flag, type Line, type ProfileVersion, type Receipt } from "./receipts";
+import { baseStatus, DOC_SELECT, must, toDoc, type Client, type Doc, type DocStatus, type Flag, type Line, type ProfileVersion, type Receipt } from "./receipts";
 
 const BUCKET = "receipts";
-const must = <T>(r: { data: T; error: unknown }): T => {
-  if (r.error) throw r.error;
-  return r.data;
-};
 
 export const clientsQuery = queryOptions({
   queryKey: ["clients"],
@@ -17,15 +13,8 @@ export const clientsQuery = queryOptions({
 
 export const docsQuery = queryOptions({
   queryKey: ["documents"],
-  queryFn: async () => {
-    const rows = must(
-      await supabase.from("documents").select("*, receipt_data(*), flags(*)").order("created_at"),
-    ) as unknown as (Omit<Doc, "receipt_data"> & { receipt_data: Receipt | Receipt[] | null })[];
-    return rows.map((d): Doc => ({
-      ...d,
-      receipt_data: Array.isArray(d.receipt_data) ? (d.receipt_data[0] ?? null) : d.receipt_data,
-    }));
-  },
+  queryFn: async () =>
+    (must(await supabase.from("documents").select(DOC_SELECT).order("created_at")) ?? []).map(toDoc),
 });
 
 export const versionsQuery = queryOptions({
@@ -52,7 +41,11 @@ export async function uploadReceipt(clientId: string, file: Blob, demoKey: strin
   const ext = file.type === "image/jpeg" ? "jpg" : "png";
   const path = `${clientId}/${crypto.randomUUID()}.${ext}`;
   must(await supabase.storage.from(BUCKET).upload(path, file, { contentType: file.type }));
-  must(await supabase.from("documents").insert({ client_id: clientId, file_path: path, demo_key: demoKey }));
+  const row = must(
+    await supabase.from("documents").insert({ client_id: clientId, file_path: path, demo_key: demoKey }).select("id").single(),
+  );
+  if (!row) throw new Error("Document not created");
+  return row.id;
 }
 
 export async function setStatus(ids: string[], status: DocStatus) {
@@ -70,7 +63,7 @@ export async function saveReceiptFields(doc: Doc, patch: Partial<Receipt>) {
   const human_edited_fields = [...new Set([...doc.receipt_data.human_edited_fields, ...fields])];
   const { lines: _lines, ...rest } = patch;
   must(await supabase.from("receipt_data").update({ ...rest, human_edited_fields }).eq("document_id", doc.id));
-  await runCodeChecks(doc.id);
+  await runCodeChecks(supabase, doc.id);
 }
 
 export async function saveLines(documentId: string, lines: Line[]) {

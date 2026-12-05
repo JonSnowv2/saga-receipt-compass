@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { baseStatus, displayState, sortForReview, type Doc, type Flag, type Receipt } from "@/lib/receipts";
+import { codeChecks } from "@/lib/checks";
 import { SAGA_LINE_FIELDS, sagaFileName, sagaXml } from "@/lib/saga";
 
 const flag = (severity: Flag["severity"], status: Flag["status"] = "open") => ({ severity, status }) as Flag;
@@ -65,5 +66,56 @@ describe("SAGA export", () => {
 
   it("keeps the Linie fields in SAGA order", () => {
     expect(SAGA_LINE_FIELDS.map(([n]) => n)).toEqual(["LinieNrCrt", "Descriere", "UM", "Cantitate", "Pret", "Valoare", "ProcTVA", "TVA", "Cont", "InformatiiSuplimentare"]);
+  });
+});
+
+describe("code checks", () => {
+  const receipt: Receipt = {
+    document_id: "d",
+    supplier_name: "Brico Depot (fictiv)",
+    supplier_cui: "RO20000007",
+    buyer_cui: "RO10000001",
+    receipt_number: "7001",
+    receipt_date: "2026-12-03",
+    total: 1250,
+    is_fiscal_receipt: true,
+    human_edited_fields: [],
+    lines: [],
+  };
+  const ctx = { clientCui: "RO10000001", invoices: [], earlier: [] };
+  const invoice = { supplier_cui: "RO20000007", number: "BD-1001", issue_date: "2026-12-03", total: 1250 };
+  const codes = (r: Receipt, c: Parameters<typeof codeChecks>[1]) => codeChecks(r, c).map((f) => f.code);
+
+  it("passes a receipt with the client's CUI, no matching invoice and no earlier copy", () => {
+    expect(codeChecks(receipt, ctx)).toEqual([]);
+  });
+
+  it("C1: flags a missing or different buyer CUI as critical", () => {
+    expect(codeChecks({ ...receipt, buyer_cui: null }, ctx)).toEqual([
+      { code: "C1", severity: "critical", explanation: "TVA nedeductibil fără CUI-ul firmei pe bon.", suggested_action: "Cere bon sau factură cu CUI." },
+    ]);
+    expect(codes({ ...receipt, buyer_cui: "RO10000002" }, ctx)).toEqual(["C1"]);
+  });
+
+  it("C2: flags an invoice from the same supplier within 2 days and 1% of the total", () => {
+    const flags = codeChecks({ ...receipt, receipt_date: "2026-12-05", total: 1260 }, { ...ctx, invoices: [invoice] });
+    expect(flags.map((f) => [f.code, f.explanation, f.suggested_action])).toEqual([
+      ["C2", "Achiziția apare și pe factura BD-1001.", "Înregistrează doar factura."],
+    ]);
+  });
+
+  it("C2: ignores an invoice 3 days away, more than 1% off, or from another supplier", () => {
+    expect(codes({ ...receipt, receipt_date: "2026-12-06" }, { ...ctx, invoices: [invoice] })).toEqual([]);
+    expect(codes({ ...receipt, total: 1270 }, { ...ctx, invoices: [invoice] })).toEqual([]);
+    expect(codes({ ...receipt, supplier_cui: "RO20000001" }, { ...ctx, invoices: [invoice] })).toEqual([]);
+  });
+
+  it("C3: flags a receipt whose supplier, number and date match an earlier upload", () => {
+    const earlier = [{ supplier_cui: "RO20000007", receipt_number: "7001", receipt_date: "2026-12-03" }];
+    const flags = codeChecks(receipt, { ...ctx, earlier });
+    expect(flags.map((f) => [f.code, f.explanation, f.suggested_action])).toEqual([
+      ["C3", "Bon încărcat de două ori.", "Șterge duplicatul."],
+    ]);
+    expect(codes({ ...receipt, receipt_number: "7002" }, { ...ctx, earlier })).toEqual([]);
   });
 });

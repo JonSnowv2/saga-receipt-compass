@@ -1,0 +1,31 @@
+import { z } from "zod";
+
+export const VISION_MODEL = "qwen/qwen3.8-27b";
+export const TEXT_MODEL = "openai/gpt-oss-120b";
+
+const MAX_RETRIES = 5;
+
+type Part = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
+export type GroqMessage = { role: "system" | "user"; content: string | Part[] };
+
+const Completion = z.object({ choices: z.array(z.object({ message: z.object({ content: z.string() }) })).min(1) });
+
+/** One Groq chat completion that must answer with a JSON object. The key never leaves the server. */
+export async function groqJson(model: string, messages: GroqMessage[]): Promise<unknown> {
+  const send = () =>
+    fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${process.env["GROQ_API_KEY"]}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ model, temperature: 0, response_format: { type: "json_object" }, messages }),
+    });
+  let res = await send();
+  // The account's per-minute limit is easy to reach in a run of several receipts: wait as told and try again.
+  for (let attempt = 0; res.status === 429 && attempt < MAX_RETRIES; attempt++) {
+    const seconds = Math.min(Number(res.headers.get("retry-after")) || 5, 30) + 1;
+    await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
+    res = await send();
+  }
+  if (!res.ok) throw new Error(`Groq ${model} answered ${res.status}: ${await res.text()}`);
+  const content = Completion.parse(await res.json()).choices[0]?.message.content ?? "";
+  return JSON.parse(content);
+}

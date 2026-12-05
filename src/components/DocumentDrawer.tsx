@@ -130,7 +130,7 @@ function LinesTable({ doc, lines }: { doc: Doc; lines: Line[] }) {
 }
 
 function FlagCard({ doc, flag }: { doc: Doc; flag: Flag }) {
-  const { run } = useApp();
+  const { run, startAgent } = useApp();
   const [note, setNote] = useState<string | null>(null);
   const critical = flag.severity === "critical";
   const byAgent = flag.status === "resolved" && flag.resolved_by === "agent";
@@ -167,7 +167,10 @@ function FlagCard({ doc, flag }: { doc: Doc; flag: Flag }) {
               variant="primary"
               onClick={() => {
                 setNote(null);
-                void run(() => updateFlag(doc, flag, { status: "dismissed", resolved_by: "human", note: note || null }));
+                void run(() => updateFlag(doc, flag, { status: "dismissed", resolved_by: "human", note: note || null })).then(
+                  // A note teaches the agent: it rewrites the client profile and re-judges similar receipts.
+                  (ok) => ok && note.trim() && startAgent({ mode: "learn", flag_id: flag.id, note: note.trim() }),
+                );
               }}
             >
               Confirmă

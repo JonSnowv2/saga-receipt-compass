@@ -77,6 +77,19 @@ export type ProfileVersion = {
   created_at: string;
 };
 
+/** Throws on a failed database call, otherwise returns its data. */
+export const must = <T>(r: { data: T; error: unknown }): T => {
+  if (r.error) throw r.error;
+  return r.data;
+};
+
+/** One document with its read data and flags, as selected with DOC_SELECT. */
+export const DOC_SELECT = "*, receipt_data(*), flags(*)";
+export const toDoc = (row: unknown): Doc => {
+  const d = row as Omit<Doc, "receipt_data"> & { receipt_data: Receipt | Receipt[] | null };
+  return { ...d, receipt_data: Array.isArray(d.receipt_data) ? (d.receipt_data[0] ?? null) : d.receipt_data };
+};
+
 export type DisplayState = DocStatus | "critical";
 
 const REVIEWABLE: DocStatus[] = ["ok", "flagged", "needs_decision"];

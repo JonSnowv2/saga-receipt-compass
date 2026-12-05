@@ -13,6 +13,9 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as ExportRouteImport } from './routes/export'
 import { Route as PermisiuniRouteImport } from './routes/permisiuni'
 import { Route as RevizuireRouteImport } from './routes/revizuire'
+import { Route as ApiPublicReaderAgentRouteImport } from './routes/api/public/reader-agent'
+import { Route as ApiPublicVerifierAgentAguiRouteImport } from './routes/api/public/verifier-agent/agui'
+import { Route as ApiPublicReaderAgentDotwellKnownAgentCardDotjsonRouteImport } from './routes/api/public/reader-agent_.[.]well-known.agent-card[.]json'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -34,18 +37,41 @@ const RevizuireRoute = RevizuireRouteImport.update({
   path: '/revizuire',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPublicReaderAgentRoute = ApiPublicReaderAgentRouteImport.update({
+  id: '/api/public/reader-agent',
+  path: '/api/public/reader-agent',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPublicVerifierAgentAguiRoute =
+  ApiPublicVerifierAgentAguiRouteImport.update({
+    id: '/api/public/verifier-agent/agui',
+    path: '/api/public/verifier-agent/agui',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicReaderAgentDotwellKnownAgentCardDotjsonRoute =
+  ApiPublicReaderAgentDotwellKnownAgentCardDotjsonRouteImport.update({
+    id: '/api/public/reader-agent_/.well-known/agent-card.json',
+    path: '/api/public/reader-agent/.well-known/agent-card.json',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/export': typeof ExportRoute
   '/permisiuni': typeof PermisiuniRoute
   '/revizuire': typeof RevizuireRoute
+  '/api/public/reader-agent': typeof ApiPublicReaderAgentRoute
+  '/api/public/verifier-agent/agui': typeof ApiPublicVerifierAgentAguiRoute
+  '/api/public/reader-agent/.well-known/agent-card.json': typeof ApiPublicReaderAgentDotwellKnownAgentCardDotjsonRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/export': typeof ExportRoute
   '/permisiuni': typeof PermisiuniRoute
   '/revizuire': typeof RevizuireRoute
+  '/api/public/reader-agent': typeof ApiPublicReaderAgentRoute
+  '/api/public/verifier-agent/agui': typeof ApiPublicVerifierAgentAguiRoute
+  '/api/public/reader-agent/.well-known/agent-card.json': typeof ApiPublicReaderAgentDotwellKnownAgentCardDotjsonRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -53,13 +79,38 @@ export interface FileRoutesById {
   '/export': typeof ExportRoute
   '/permisiuni': typeof PermisiuniRoute
   '/revizuire': typeof RevizuireRoute
+  '/api/public/reader-agent': typeof ApiPublicReaderAgentRoute
+  '/api/public/verifier-agent/agui': typeof ApiPublicVerifierAgentAguiRoute
+  '/api/public/reader-agent_/.well-known/agent-card.json': typeof ApiPublicReaderAgentDotwellKnownAgentCardDotjsonRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/export' | '/permisiuni' | '/revizuire'
+  fullPaths:
+    | '/'
+    | '/export'
+    | '/permisiuni'
+    | '/revizuire'
+    | '/api/public/reader-agent'
+    | '/api/public/verifier-agent/agui'
+    | '/api/public/reader-agent/.well-known/agent-card.json'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/export' | '/permisiuni' | '/revizuire'
-  id: '__root__' | '/' | '/export' | '/permisiuni' | '/revizuire'
+  to:
+    | '/'
+    | '/export'
+    | '/permisiuni'
+    | '/revizuire'
+    | '/api/public/reader-agent'
+    | '/api/public/verifier-agent/agui'
+    | '/api/public/reader-agent/.well-known/agent-card.json'
+  id:
+    | '__root__'
+    | '/'
+    | '/export'
+    | '/permisiuni'
+    | '/revizuire'
+    | '/api/public/reader-agent'
+    | '/api/public/verifier-agent/agui'
+    | '/api/public/reader-agent_/.well-known/agent-card.json'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -67,6 +118,9 @@ export interface RootRouteChildren {
   ExportRoute: typeof ExportRoute
   PermisiuniRoute: typeof PermisiuniRoute
   RevizuireRoute: typeof RevizuireRoute
+  ApiPublicReaderAgentRoute: typeof ApiPublicReaderAgentRoute
+  ApiPublicVerifierAgentAguiRoute: typeof ApiPublicVerifierAgentAguiRoute
+  ApiPublicReaderAgentDotwellKnownAgentCardDotjsonRoute: typeof ApiPublicReaderAgentDotwellKnownAgentCardDotjsonRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -99,6 +153,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RevizuireRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/reader-agent': {
+      id: '/api/public/reader-agent'
+      path: '/api/public/reader-agent'
+      fullPath: '/api/public/reader-agent'
+      preLoaderRoute: typeof ApiPublicReaderAgentRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/verifier-agent/agui': {
+      id: '/api/public/verifier-agent/agui'
+      path: '/api/public/verifier-agent/agui'
+      fullPath: '/api/public/verifier-agent/agui'
+      preLoaderRoute: typeof ApiPublicVerifierAgentAguiRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/public/reader-agent_/.well-known/agent-card.json': {
+      id: '/api/public/reader-agent_/.well-known/agent-card.json'
+      path: '/api/public/reader-agent/.well-known/agent-card.json'
+      fullPath: '/api/public/reader-agent/.well-known/agent-card.json'
+      preLoaderRoute: typeof ApiPublicReaderAgentDotwellKnownAgentCardDotjsonRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -107,6 +182,10 @@ const rootRouteChildren: RootRouteChildren = {
   ExportRoute: ExportRoute,
   PermisiuniRoute: PermisiuniRoute,
   RevizuireRoute: RevizuireRoute,
+  ApiPublicReaderAgentRoute: ApiPublicReaderAgentRoute,
+  ApiPublicVerifierAgentAguiRoute: ApiPublicVerifierAgentAguiRoute,
+  ApiPublicReaderAgentDotwellKnownAgentCardDotjsonRoute:
+    ApiPublicReaderAgentDotwellKnownAgentCardDotjsonRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

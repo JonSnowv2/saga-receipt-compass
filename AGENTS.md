@@ -37,4 +37,7 @@ use the editor.
 - Pure receipt rules (status display, sort order, SAGA XML) live in `src/lib/receipts.ts` and `src/lib/saga.ts` with no network imports, tested in `src/test/receipts.test.ts`. Why: tests must run without a backend.
 - The fields of a SAGA `<Linie>` are defined once, in `SAGA_LINE_FIELDS`. Why: the brief requires one constant.
 - Code checks C1–C3 are implemented once, in `runCodeChecks` (`src/lib/checks.ts`), and called from both the verifier and after a field edit. Why: the user requires one shared implementation.
-- No AI calls or edge functions until the user sends Part 2; `runCodeChecks` in `src/lib/checks.ts` and the agent state in `src/components/app-context.tsx` are the hooks for it. Why: the user asked for Part 1 only.
+- The two agents are server routes, not edge functions (unsupported on this stack): `src/routes/api/public/reader-agent.ts` (A2A, bearer = service key) and `src/routes/api/public/verifier-agent/agui.ts` (AG-UI SSE, checked against the public key); logic in `src/lib/agents/*.server.ts`, zod schemas in `src/lib/agents/schemas.ts`. Why: server routes are this stack's backend endpoints.
+- Groq is called only from `src/lib/agents/groq.server.ts` with `GROQ_API_KEY`; model ids live there. Why: the key must never reach the browser.
+- The browser starts every run through `startAgent` in `src/components/app-context.tsx` (`@ag-ui/client` HttpAgent, queued one at a time); STATE_DELTA events refresh queries. Why: one place owns run state, log and approval cards.
+- The verifier never approves, rejects, exports or deletes, and writes client data only as a new learned profile version. Why: the brief keeps decisions with the human.

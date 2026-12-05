@@ -12,7 +12,8 @@ import { Bot, ClipboardCheck, FileDown, LayoutDashboard, LogOut, ShieldCheck, X 
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 
 import { AppProvider, useApp } from "../components/app-context";
-import { Btn, Drawer } from "../components/ui-kit";
+import { AgentPanel } from "../components/AgentPanel";
+import { Btn } from "../components/ui-kit";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -236,11 +237,7 @@ function Shell({ onLogout }: { onLogout: () => void }) {
           <Outlet />
         </main>
       </div>
-      {agentOpen && (
-        <Drawer title="Panou agent" width={360} onClose={() => setAgentOpen(false)}>
-          <p className="text-sm text-muted-foreground">Nicio activitate a agentului.</p>
-        </Drawer>
-      )}
+      {agentOpen && <AgentPanel />}
     </div>
   );
 }

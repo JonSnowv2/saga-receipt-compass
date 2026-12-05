@@ -11,7 +11,7 @@ const TYPES = ["image/jpeg", "image/png"];
 type Item = { blob: Blob; demoKey: string | null };
 
 export function UploadDialog({ client, onClose }: { client: Client; onClose: () => void }) {
-  const { demoMode, run } = useApp();
+  const { demoMode, run, startAgent } = useApp();
   const [files, setFiles] = useState<File[]>([]);
   const [message, setMessage] = useState<string | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
@@ -31,14 +31,17 @@ export function UploadDialog({ client, onClose }: { client: Client; onClose: () 
 
   const send = async (make: () => Promise<Item[]>) => {
     setProgress("Se pregătește…");
+    const ids: string[] = [];
     const ok = await run(async () => {
       const items = await make();
       for (const [i, item] of items.entries()) {
         setProgress(`Se încarcă ${i + 1}/${items.length}…`);
-        await uploadReceipt(client.id, item.blob, item.demoKey);
+        ids.push(await uploadReceipt(client.id, item.blob, item.demoKey));
       }
     });
     setProgress(null);
+    // Whatever was uploaded goes to the agents, even if a later file failed.
+    if (ids.length) startAgent({ mode: "process", document_ids: ids });
     if (ok) onClose();
   };
 
