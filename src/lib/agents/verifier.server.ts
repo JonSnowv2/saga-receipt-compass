@@ -2,6 +2,7 @@ import { EventType } from "@ag-ui/core";
 import type { z } from "zod";
 import { agentDatabase } from "./database.server";
 import { readerToken } from "./local-config";
+import { handleReader } from "./reader-a2a.server";
 import type { Json } from "@/integrations/supabase/types";
 import { runChat } from "./chat.server";
 import { runCodeChecks } from "@/lib/checks";
@@ -128,14 +129,19 @@ export async function runVerifier(body: unknown, origin: string, emit: Emit, loc
       ...body,
       params: request(`${signed.signedUrl.split("?")[0]?.slice(0, 60)}…`).params,
     });
-    const res = await fetch(`${origin}/api/public/reader-agent`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify(body),
-    });
+    const send = () =>
+      new Request(`${origin}/api/public/reader-agent`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(body),
+      });
+    let res = await fetch(send()).catch(() => null);
+    // A preview link's gateway can refuse the request before it reaches the reader (the answer is then not JSON);
+    // the same A2A request is handed to the reader's handler in this process instead.
+    if (!res?.headers.get("content-type")?.includes("application/json")) res = await handleReader(send(), local);
     if (!res.ok) throw new Error(`Reader agent answered ${res.status}`);
     const json: unknown = await res.json();
     const { result } = A2AResponse.parse(json);
