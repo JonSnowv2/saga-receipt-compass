@@ -4,6 +4,7 @@ import type { A2uiMessage } from "@/lib/a2ui";
 import { clientsQuery, docsQuery, resetDemo as resetDemoData } from "@/lib/data";
 import { exportSaga } from "@/lib/export";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { randomUUID } from "@/lib/utils";
 
 export type Approval = { toolCallId: string; document_id: string; question: string; options: string[] };
 /** A line the agent wrote, or one A2A exchange shown as an expandable card. */
@@ -74,7 +75,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         });
         if (toolResult)
           agent.addMessage({
-            id: crypto.randomUUID(),
+            id: randomUUID(),
             role: "tool",
             toolCallId: toolResult.toolCallId,
             content: JSON.stringify(toolResult.content),
