@@ -17,6 +17,8 @@ export function UploadDialog({ client, onClose }: { client: Client; onClose: () 
   const [progress, setProgress] = useState<string | null>(null);
   const demoRef = useRef<HTMLDivElement>(null);
   const demo = DEMO_RECEIPTS.filter((r) => r.clientCui === client.cui);
+  const [unchecked, setUnchecked] = useState<string[]>([]);
+  const chosen = demo.filter((r) => !unchecked.includes(r.key));
 
   const pick = (list: File[]) => {
     if (list.length > MAX_FILES) setMessage(`Poți încărca cel mult ${MAX_FILES} bonuri odată.`);
@@ -67,9 +69,26 @@ export function UploadDialog({ client, onClose }: { client: Client; onClose: () 
       </label>
       {message && <p className="mt-2 text-sm text-destructive">{message}</p>}
       {progress && <p className="mt-2 text-sm text-muted-foreground">{progress}</p>}
+      {demoMode && (
+        <fieldset className="mt-4 text-sm">
+          <legend className="text-muted-foreground">Bonuri demo</legend>
+          {demo.map((r) => (
+            <label key={r.key} className="mt-1 flex items-center gap-2 font-mono">
+              <input
+                type="checkbox"
+                checked={!unchecked.includes(r.key)}
+                onChange={(e) =>
+                  setUnchecked(e.target.checked ? unchecked.filter((k) => k !== r.key) : [...unchecked, r.key])
+                }
+              />
+              {r.key} {r.supplier} {r.lines.reduce((sum, [, qty, price]) => sum + qty * price, 0).toFixed(2)}
+            </label>
+          ))}
+        </fieldset>
+      )}
       <div className="mt-4 flex flex-wrap justify-end gap-2">
         {demoMode && (
-          <Btn disabled={!!progress} onClick={() => send(demoItems)}>
+          <Btn disabled={!!progress || !chosen.length} onClick={() => send(demoItems)}>
             Încarcă bonuri demo
           </Btn>
         )}
@@ -84,7 +103,7 @@ export function UploadDialog({ client, onClose }: { client: Client; onClose: () 
       </div>
       {demoMode && (
         <div ref={demoRef} className="hidden">
-          {demo.map((r) => (
+          {chosen.map((r) => (
             <ReceiptSvg key={r.key} data={r} />
           ))}
         </div>
