@@ -21,7 +21,14 @@ type FieldKey = (typeof FIELDS)[number][0];
 const LINE_CHOICES = {
   verdict: [["business", "Firmă"], ["personal", "Personal"], ["uncertain", "Incert"]],
   deductibility: [["full", "100%"], ["half", "50%"], ["none", "Nedeductibil"]],
-  account_code: [["3021", "3021"], ["3022", "3022"], ["3028", "3028"], ["303", "303"], ["6022", "6022"], ["6028", "6028"], ["604", "604"], ["623", "623"], ["628", "628"]],
+  account_code: [
+    ["6022", "6022 — Cheltuieli privind combustibilii"],
+    ["6028", "6028 — Cheltuieli privind alte materiale consumabile"],
+    ["6021", "6021 — Cheltuieli cu materialele auxiliare"],
+    ["6231", "6231 — Cheltuieli de protocol"],
+    ["611", "611 — Cheltuieli cu întreținerea și reparațiile"],
+    ["628", "628 — Alte cheltuieli cu serviciile executate de terți"],
+  ],
 } as const;
 type LineKey = keyof typeof LINE_CHOICES;
 

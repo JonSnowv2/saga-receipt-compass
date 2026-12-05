@@ -36,4 +36,5 @@ use the editor.
 - The login is a cosmetic browser flag, so pages load data in the browser with `useQuery` after the gate in `__root.tsx`, through the functions in `src/lib/data.ts`. Why: there is no session the server could read.
 - Pure receipt rules (status display, sort order, SAGA XML) live in `src/lib/receipts.ts` and `src/lib/saga.ts` with no network imports, tested in `src/test/receipts.test.ts`. Why: tests must run without a backend.
 - The fields of a SAGA `<Linie>` are defined once, in `SAGA_LINE_FIELDS`. Why: the brief requires one constant.
+- Code checks C1–C3 are implemented once, in `runCodeChecks` (`src/lib/checks.ts`), and called from both the verifier and after a field edit. Why: the user requires one shared implementation.
 - No AI calls or edge functions until the user sends Part 2; `runCodeChecks` in `src/lib/checks.ts` and the agent state in `src/components/app-context.tsx` are the hooks for it. Why: the user asked for Part 1 only.

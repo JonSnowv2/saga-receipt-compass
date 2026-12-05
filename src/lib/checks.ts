@@ -1,3 +1,3 @@
-// Code checks for one document. The rules arrive with Part 2 (the agents);
-// saving a corrected field already calls this so nothing else has to change then.
+// Code checks C1, C2, C3 for one document, implemented once here and called from both the
+// verifier and a field edit. Their rules are defined in Part 2 (step 2), not yet received.
 export async function runCodeChecks(_documentId: string): Promise<void> {}
