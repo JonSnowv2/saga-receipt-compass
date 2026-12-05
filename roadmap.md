@@ -1,3 +1,6 @@
 - [x] Remove fixed-month display and export naming; retain receipt and invoice dates.
 - [x] Replace the native photo picker with a clear button and selected filenames.
 - [x] Verify upload selection on desktop and the current small viewport.
+- [ ] Untrack .env / change ignore rules — blocked: Lovable requires the public .env to stay tracked and manages .gitignore; .env.local is already ignored.
+- [x] Enable token-protected local agents and document setup.
+- [x] Test local configuration and public-client safeguards; verify a real hosted-key agent run and remove its test receipt. Full local execution with the user's Groq key remains unverified on their machine.

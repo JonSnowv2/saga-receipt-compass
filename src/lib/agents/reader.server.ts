@@ -1,4 +1,4 @@
-import { supabaseAdmin as db } from "@/integrations/supabase/client.server";
+import { agentDatabase } from "./database.server";
 import { must } from "@/lib/receipts";
 import { groqJson, VISION_MODEL } from "./groq.server";
 import { ReaderOutput, type ReaderInput } from "./schemas";
@@ -17,11 +17,12 @@ Reguli:
  * Reads one receipt with the vision model, always. Only if that fails, and only for a demo receipt in demo mode,
  * the saved demo result is used instead (fallback: true).
  */
-export async function readReceipt(input: ReaderInput): Promise<{ output: ReaderOutput; fallback: boolean }> {
+export async function readReceipt(input: ReaderInput, local = false): Promise<{ output: ReaderOutput; fallback: boolean }> {
   try {
     return { output: await readWithVision(input), fallback: false };
   } catch (e) {
     if (!input.demo_mode || !input.demo_key) throw e;
+    const db = await agentDatabase(local);
     const saved = must(
       await db.from("demo_reader_results").select("result").eq("demo_key", input.demo_key).maybeSingle(),
     );

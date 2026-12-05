@@ -1,6 +1,7 @@
 import { EventType } from "@ag-ui/core";
 import type { z } from "zod";
-import { supabaseAdmin as db } from "@/integrations/supabase/client.server";
+import { agentDatabase } from "./database.server";
+import { readerToken } from "./local-config";
 import type { Json } from "@/integrations/supabase/types";
 import { runCodeChecks } from "@/lib/checks";
 import { baseStatus, DOC_SELECT, isReviewable, must, toDoc, type Client, type Doc, type DocStatus, type Line } from "@/lib/receipts";
@@ -41,15 +42,15 @@ Reguli:
 
 const PROFILE_PROMPT = `Rescrii profilul unei firme client, folosit de un contabil. Integrează nota contabilului în profilul existent: păstrează ce nu este contrazis, adaugă regula din notă formulată general (nu doar pentru un bon). Maximum 100 de cuvinte, în română, propoziții scurte. Răspunde DOAR cu JSON: {"profile":"..."}`;
 
-const loadDoc = async (id: string) =>
-  toDoc(must(await db.from("documents").select(DOC_SELECT).eq("id", id).single()));
-const loadClient = async (id: string) =>
-  must(await db.from("clients").select("*").eq("id", id).single()) as Client;
-const saveLines = async (documentId: string, lines: Line[]) =>
-  must(await db.from("receipt_data").update({ lines: lines as unknown as NonNullable<Json> }).eq("document_id", documentId));
-
-export async function runVerifier(body: unknown, origin: string, emit: Emit): Promise<void> {
+export async function runVerifier(body: unknown, origin: string, emit: Emit, local = false): Promise<void> {
   const input = RunBody.parse(body);
+  const db = await agentDatabase(local);
+  const loadDoc = async (id: string) =>
+    toDoc(must(await db.from("documents").select(DOC_SELECT).eq("id", id).single()));
+  const loadClient = async (id: string) =>
+    must(await db.from("clients").select("*").eq("id", id).single()) as Client;
+  const saveLines = async (documentId: string, lines: Line[]) =>
+    must(await db.from("receipt_data").update({ lines: lines as unknown as NonNullable<Json> }).eq("document_id", documentId));
   const { forwardedProps: props } = input;
   const ids = { threadId: input.threadId, runId: input.runId };
 
@@ -106,6 +107,8 @@ export async function runVerifier(body: unknown, origin: string, emit: Emit): Pr
       },
     });
     const body = request(signed.signedUrl);
+    const token = readerToken(local, process.env["SUPABASE_SERVICE_ROLE_KEY"], process.env["LOCAL_AGENT_TOKEN"]);
+    if (!token) throw new Error("Reader authorization is not configured.");
     // The card shows the request with the image link cut short, so the temporary access token is not displayed.
     a2a("Verifier → Termen Reader · message/send", {
       ...body,
@@ -115,7 +118,7 @@ export async function runVerifier(body: unknown, origin: string, emit: Emit): Pr
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${process.env["SUPABASE_SERVICE_ROLE_KEY"]}`,
+        Authorization: `Bearer ${token}`,
       },
       body: JSON.stringify(body),
     });

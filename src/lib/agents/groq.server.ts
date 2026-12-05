@@ -12,10 +12,12 @@ const Completion = z.object({ choices: z.array(z.object({ message: z.object({ co
 
 /** One Groq chat completion that must answer with a JSON object. The key never leaves the server. */
 export async function groqJson(model: string, messages: GroqMessage[]): Promise<unknown> {
+  const key = process.env["GROQ_API_KEY"];
+  if (!key) throw new Error("GROQ_API_KEY is missing. Set it in .env.local and restart the dev command for local use.");
   const send = () =>
     fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
-      headers: { Authorization: `Bearer ${process.env["GROQ_API_KEY"]}`, "Content-Type": "application/json" },
+      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
       body: JSON.stringify({ model, temperature: 0, response_format: { type: "json_object" }, messages }),
     });
   let res = await send();

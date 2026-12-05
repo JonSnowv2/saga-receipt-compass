@@ -37,7 +37,9 @@ use the editor.
 - Pure receipt rules (status display, sort order, SAGA XML) live in `src/lib/receipts.ts` and `src/lib/saga.ts` with no network imports, tested in `src/test/receipts.test.ts`. Why: tests must run without a backend.
 - The fields of a SAGA `<Linie>` are defined once, in `SAGA_LINE_FIELDS`. Why: the brief requires one constant.
 - Code checks C1–C3 are implemented once, in `runCodeChecks` (`src/lib/checks.ts`), and called from both the verifier and after a field edit. Why: the user requires one shared implementation.
-- The two agents are server routes, not edge functions (unsupported on this stack): `src/routes/api/public/reader-agent.ts` (A2A, bearer = service key) and `src/routes/api/public/verifier-agent/agui.ts` (AG-UI SSE, checked against the public key); logic in `src/lib/agents/*.server.ts`, zod schemas in `src/lib/agents/schemas.ts`. Why: server routes are this stack's backend endpoints.
+- The agents are server routes: the hosted reader requires the service-key bearer, development loopback requests require LOCAL_AGENT_TOKEN, and the verifier retains its public-key check. Why: local execution must not bypass hosted authorization.
+- Agent database access is created inside authorized handlers through database.server.ts: hosted runs use the generated admin client, local runs use the publishable client under anonymous demo policies. Why: Cloud service keys are unavailable locally.
+- Local server settings are loaded through a serve-only Vite plugin; .env.example contains public configuration and empty secret fields. Why: local secrets must never enter browser bundles or Git.
 - Groq is called only from `src/lib/agents/groq.server.ts` with `GROQ_API_KEY`; model ids live there. Why: the key must never reach the browser.
 - The browser starts every run through `startAgent` in `src/components/app-context.tsx` (`@ag-ui/client` HttpAgent, queued one at a time); STATE_DELTA events refresh queries. Why: one place owns run state, log and approval cards.
 - The verifier never approves, rejects, exports or deletes, and writes client data only as a new learned profile version. Why: the brief keeps decisions with the human.

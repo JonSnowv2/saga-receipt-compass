@@ -1,12 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { A2ARequest, ReaderInput } from "@/lib/agents/schemas";
+import { isLocalAgentRequest, readerToken } from "@/lib/agents/local-config";
 
-// Reader agent (A2A server). Only the verifier may call it, with the service key as bearer token.
+// Reader requires a server-only bearer: hosted service key or an explicit local-development token.
 export const Route = createFileRoute("/api/public/reader-agent")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        const key = process.env["SUPABASE_SERVICE_ROLE_KEY"];
+        const local = isLocalAgentRequest(import.meta.env.DEV, request.url, Boolean(process.env["SUPABASE_SERVICE_ROLE_KEY"]));
+        const key = readerToken(local, process.env["SUPABASE_SERVICE_ROLE_KEY"], process.env["LOCAL_AGENT_TOKEN"]);
         if (!key || request.headers.get("authorization") !== `Bearer ${key}`)
           return Response.json({ jsonrpc: "2.0", id: null, error: { code: -32001, message: "Unauthorized" } }, { status: 401 });
 
@@ -19,7 +21,7 @@ export const Route = createFileRoute("/api/public/reader-agent")({
 
         try {
           const { readReceipt } = await import("@/lib/agents/reader.server");
-          const { output, fallback } = await readReceipt(input.data);
+          const { output, fallback } = await readReceipt(input.data, local);
           return Response.json({
             jsonrpc: "2.0",
             id: rpc.data.id,

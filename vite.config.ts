@@ -8,8 +8,22 @@
 // hosting already compresses at the edge.
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+import { loadEnv, type Plugin } from "vite";
+
+// Server settings are loaded only during development, never defined into browser bundles.
+const localServerEnv: Plugin = {
+  name: "local-agent-server-env",
+  apply: "serve",
+  config(_, { mode }) {
+    const env = loadEnv(mode, process.cwd(), "");
+    for (const name of ["GROQ_API_KEY", "LOCAL_AGENT_TOKEN", "SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY"]) {
+      if (!process.env[name] && env[name]) process.env[name] = env[name];
+    }
+  },
+};
 
 export default defineConfig({
+  vite: { plugins: [localServerEnv] },
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
