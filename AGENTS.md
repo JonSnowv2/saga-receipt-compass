@@ -47,7 +47,7 @@ use the editor.
 - Chat (`mode:"chat"` on the verifier endpoint, `src/lib/agents/chat.server.ts`): the text model only returns intent + reply; steps are code, saved in `chat_tasks`; a run never waits for a human — it sends a card and ends, and the click starts a new run that reads the step from `chat_tasks`. Why: cards must work after a reload and the AI must not drive actions.
 - Chat cards are A2UI v0.8 messages built by pure functions in `src/lib/a2ui.ts`, sent as AG-UI CUSTOM `a2ui` events and drawn by `src/components/A2ui.tsx`; chat replies are CUSTOM `chat`, and CUSTOM `export` asks the browser to build the ZIP. Why: one protocol path, testable without a backend.
 - The SAGA ZIP is built in the browser by `exportSaga` (`src/lib/export.ts`), shared by the Export screen and the chat. Why: one export implementation.
-- The upload form is `UploadForm` in `UploadDialog.tsx`, shared by the dialog and the chat's FilePicker card. Why: one upload path.
+- The upload form is `UploadForm` in `UploadDialog.tsx`, shared by the dialog and the chat FilePicker card. Why: one upload path.
 - Client search (`matchesClient`), Panou counts and order (`panelCounts`, `sortForPanel`) and the C2 match (`matchingInvoice` in `src/lib/checks.ts`) are pure functions shared by every screen that needs them. Why: one rule, one place, testable without a backend.
 - Revizuire and Facturi pick their client through `useClient` + `ClientSelect` (`src/components/ClientSelect.tsx`): URL `client` param first, then the last client stored in the browser. Why: the selection must be linkable and remembered.
 - The reader always calls the vision model; the saved demo result is only a fallback after a failure, reported as `result.metadata.fallback`. Why: the read must be real in demo mode too.
@@ -55,5 +55,5 @@ use the editor.
 - Uploaded photos are resized in the browser (`toJpeg` in `UploadDialog.tsx`); demo receipts stay PNG. Why: phone photos are large.
 - SAGA ZIP names come from the pure, tested `sagaArchiveName` helper. Why: archive naming must not imply a fixed accounting month.
 - The demo reset is `resetDemo` in `src/lib/data.ts`, wrapped in `app-context.tsx`, which also empties the chat, open questions and agent log. Why: one reset path; kept cards would point at deleted receipts.
-- Runs read and judge `CONCURRENCY` receipts at once (`pooled`); code checks stay in upload order. Why: speed; C3 needs earlier receipts.
+- Runs read and judge `CONCURRENCY` receipts at once (`pooled`); code checks stay in upload order. Why: C3 needs earlier receipts.
 - During a run the browser reads data with `loadClients`/`loadDocs`, not `fetchQuery`. Why: run refreshes cancel cached fetches.
