@@ -14,12 +14,18 @@ const Completion = z.object({ choices: z.array(z.object({ message: z.object({ co
 
 /** One Groq chat completion that must answer with a JSON object. The key never leaves the server. */
 /** onWait is called once if the per-minute limit makes the call wait. */
-export async function groqJson(model: string, messages: GroqMessage[], onWait?: () => void): Promise<unknown> {
+export async function groqJson(
+  model: string,
+  messages: GroqMessage[],
+  onWait?: () => void,
+  options: { maxRetries?: number; timeoutMs?: number } = {},
+): Promise<unknown> {
   const key = process.env["GROQ_API_KEY"];
   if (!key) throw new Error("GROQ_API_KEY is missing. Set it in .env.local and restart the dev command for local use.");
   const send = () =>
     fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
+      ...(options.timeoutMs ? { signal: AbortSignal.timeout(options.timeoutMs) } : {}),
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         model,
@@ -32,7 +38,7 @@ export async function groqJson(model: string, messages: GroqMessage[], onWait?: 
     });
   let res = await send();
   // The account's per-minute limit is easy to reach in a run of several receipts: wait as told and try again.
-  for (let attempt = 0; res.status === 429 && attempt < MAX_RETRIES; attempt++) {
+  for (let attempt = 0; res.status === 429 && attempt < (options.maxRetries ?? MAX_RETRIES); attempt++) {
     if (attempt === 0) onWait?.();
     const seconds = Math.min(Number(res.headers.get("retry-after")) || 5, 30) + 1;
     await new Promise((resolve) => setTimeout(resolve, seconds * 1000));

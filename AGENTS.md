@@ -50,7 +50,7 @@ use the editor.
 - The upload form is `UploadForm` in `UploadDialog.tsx`, shared by the dialog and the chat FilePicker card. Why: one upload path.
 - Client search (`matchesClient`), Panou counts and order (`panelCounts`, `sortForPanel`) and the C2 match (`matchingInvoice` in `src/lib/checks.ts`) are pure functions shared by every screen that needs them. Why: one rule, one place, testable without a backend.
 - Revizuire and Facturi pick their client through `useClient` + `ClientSelect` (`src/components/ClientSelect.tsx`): URL `client` param first, then the last client stored in the browser. Why: the selection must be linkable and remembered.
-- The reader always calls the vision model; the saved demo result is only a fallback after a failure, reported as `result.metadata.fallback`. Why: the read must be real in demo mode too.
+- Reader tries vision; demo calls have no retries and a 12s timeout, then saved fallback with `metadata.fallback`. Why: quota waits must not stall demos.
 - A2A exchanges reach the agent panel as AG-UI CUSTOM `a2a` events ({title, json}), with the image link cut before its token. Why: show the protocol without exposing temporary links.
 - Uploaded photos are resized in the browser (`toJpeg` in `UploadDialog.tsx`); demo receipts stay PNG. Why: phone photos are large.
 - SAGA ZIP names come from the pure, tested `sagaArchiveName` helper. Why: archive naming must not imply a fixed accounting month.

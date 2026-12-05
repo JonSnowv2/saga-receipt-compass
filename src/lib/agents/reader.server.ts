@@ -43,6 +43,6 @@ async function readWithVision(input: ReaderInput): Promise<ReaderOutput> {
           { type: "image_url", image_url: { url: input.image_url } },
         ],
       },
-    ]),
+    ], undefined, input.demo_mode && input.demo_key ? { maxRetries: 0, timeoutMs: 12_000 } : {}),
   );
 }
