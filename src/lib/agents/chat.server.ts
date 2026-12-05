@@ -1,6 +1,6 @@
 import { EventType } from "@ag-ui/core";
 import type { z } from "zod";
-import { clientChoiceCard, decisionCard, finalCard, finalLists, flagCard, flagChoices, openCritical, pickClient, summaryCard, uploadCard, type A2uiMessage } from "@/lib/a2ui";
+import { clientChoiceCard, decisionCard, finalCard, finalLists, flagCard, flagChoices, flagsToResolve, pickClient, summaryCard, uploadCard, type A2uiMessage } from "@/lib/a2ui";
 import { deleteDoc, updateFlag } from "@/lib/actions";
 import type { Tables } from "@/integrations/supabase/types";
 import { DOC_SELECT, isReviewable, must, toDoc, type Client, type DocStatus } from "@/lib/receipts";
@@ -31,12 +31,13 @@ export type ChatDeps = {
 const HELP = "Pot să: încarc bonuri, verific bonurile, rezolv semnalările critice, explic o semnalare, aprob și export.";
 
 const INTENT_PROMPT = `Ești asistentul unui contabil în aplicația TERMEN. Înțelegi cererea și răspunzi scurt, în română. Răspunde DOAR cu JSON:
-{"intent":"upload"|"process"|"full"|"summary"|"resolve_flags"|"explain"|"other","client_name":string|null,"flag_id":string|null,"reply":string}
+{"intent":"upload"|"process"|"full"|"summary"|"resolve_flags"|"resolve_all"|"explain"|"other","client_name":string|null,"flag_id":string|null,"reply":string}
 - upload: vrea să încarce bonuri pentru un client.
 - process: vrea verificarea sau procesarea bonurilor unui client, fără aprobare sau export.
 - full: vrea verificarea bonurilor și apoi aprobare sau export SAGA.
 - summary: vrea situația sau rezumatul unui client.
 - resolve_flags: cere rezolvarea, repararea sau parcurgerea semnalărilor critice ori a bonurilor cu probleme (de exemplu „rezolvă semnalările critice”, „rezolvă-le”, „ocupă-te de cele critice”, „fă-le pe toate”). reply spune că le arăți pe rând și că el decide.
+- resolve_all: cere rezolvarea celorlalte semnalări (cele care nu sunt critice), a tuturor semnalărilor, a tot ce a rămas deschis sau a deciziilor în așteptare (de exemplu „și celelalte”, „restul”, „să le rezolvăm și pe ele”, „arată-mi-le pe rând”, „rezolvă tot”, „ia deciziile”). reply spune că le arăți pe rând și că el decide.
 - explain: întreabă ce înseamnă o semnalare, fără să ceară rezolvarea ei; alege flag_id din lista "flags" și explică în reply, pe înțelesul unui om fără pregătire contabilă, în cel mult trei propoziții, ce înseamnă și ce e de făcut.
 - other: orice altceva sau orice cerere pe care nu o înțelegi sigur; reply rămâne gol.
 - client_name: numele clientului așa cum apare în cerere, fără să îl completezi; null dacă lipsește.
@@ -58,13 +59,18 @@ export async function runChat(deps: ChatDeps, props: Pick<z.infer<typeof RunBody
   /** The browser keeps the client the conversation is about and sends it back with the next request. */
   const remember = (client: Client) => emit({ type: EventType.CUSTOM, name: "client", value: { client_id: client.id } });
 
-  /** Shows the next open critical flag of the client, or the summary after the last one. */
+  /** Shows the next open flag of the client (only the critical ones, or all of them and then the pending decisions), or the summary after the last one. */
   const nextFlag = async (task: Task, client: Client) => {
+    const all = task.goal === "resolve_all";
     const docs = await docsOf(client.id);
-    const [next] = openCritical(docs);
+    const [next] = flagsToResolve(docs, all);
+    const pending = all ? docs.find((d) => d.status === "needs_decision") : undefined;
     if (next) {
       await setStep(task, "awaiting_flag", next.doc.id);
       card("flag", (id) => flagCard(id, next.doc, next.flag));
+    } else if (pending) {
+      await setStep(task, "awaiting_decision", pending.id);
+      card("decision", (id) => decisionCard(id, pending));
     } else {
       await setStep(task, "done");
       card("summary", (id) => summaryCard(id, client, docs));
@@ -94,12 +100,15 @@ export async function runChat(deps: ChatDeps, props: Pick<z.infer<typeof RunBody
     }
   };
 
-  const begin = async (intent: Intent, client: Client) => {
+  const begin = async (asked: Intent, client: Client) => {
     remember(client);
+    // With no critical flag left, "rezolvă semnalările" means the ones that remain.
+    const intent = asked === "resolve_flags" && !flagsToResolve(await docsOf(client.id)).length ? "resolve_all" : asked;
     if (intent === "summary") {
       const docs = await docsOf(client.id);
       return card("summary", (id) => summaryCard(id, client, docs));
     }
+    const resolving = intent === "resolve_flags" || intent === "resolve_all";
     // Only one active task at a time: a new request closes the previous one.
     must(await db.from("chat_tasks").update({ step: "done", pending_document_id: null }).neq("step", "done"));
     const task = must(
@@ -108,14 +117,14 @@ export async function runChat(deps: ChatDeps, props: Pick<z.infer<typeof RunBody
         .insert({
           client_id: client.id,
           goal: intent,
-          step: intent === "upload" ? "awaiting_upload" : intent === "resolve_flags" ? "awaiting_flag" : "processing",
+          step: intent === "upload" ? "awaiting_upload" : resolving ? "awaiting_flag" : "processing",
         })
         .select()
         .single(),
     );
     if (!task) throw new Error("Chat task not created");
     if (intent === "upload") card("upload", (id) => uploadCard(id, client));
-    else if (intent === "resolve_flags") await nextFlag(task, client);
+    else if (resolving) await nextFlag(task, client);
     else await advance(task, client);
   };
 
@@ -138,14 +147,14 @@ export async function runChat(deps: ChatDeps, props: Pick<z.infer<typeof RunBody
       }
       if (action === "decide" && task.step === "awaiting_decision" && task.pending_document_id) {
         await deps.answerApproval({ document_id: task.pending_document_id, answer: context["answer"], note: null });
-        return advance(task, client);
+        return task.goal === "resolve_all" ? nextFlag(task, client) : advance(task, client);
       }
       if (action === "resolve_flag" && task.step === "awaiting_flag" && task.pending_document_id) {
         // The receipt comes from chat_tasks; the click only says which of its flags and which allowed button.
         const answer = FlagAnswer.safeParse(context);
         const doc = (await docsOf(client.id)).find((d) => d.id === task.pending_document_id);
         const flag = doc?.flags.find((f) => f.id === answer.data?.flag_id && f.status === "open");
-        if (answer.success && doc && flag && isReviewable(doc) && flagChoices(flag.code).some(([c]) => c === answer.data.choice)) {
+        if (answer.success && doc && flag && isReviewable(doc) && flagChoices(flag.code, flag.severity).some(([c]) => c === answer.data.choice)) {
           const note = answer.data.note?.trim() || null;
           if (answer.data.choice === "reject") await deps.setStatus(doc.id, "rejected");
           else if (answer.data.choice === "approve") await deps.setStatus(doc.id, "approved");

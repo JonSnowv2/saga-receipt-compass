@@ -60,3 +60,4 @@ use the editor.
 - Receipt actions (`setStatus`, `deleteDoc`, `updateFlag`) live in `src/lib/actions.ts` with a database-client parameter, shared by screens and chat. Why: one implementation.
 - The browser keeps the chat's current client (CUSTOM `client` event → `forwardedProps.client_id`); `pickClient` chooses it. Why: the server holds no conversation state.
 - A chat request with no intent gets the fixed `HELP` text. Why: the chat must not invent answers.
+- Chat goal `resolve_all` walks `flagsToResolve(docs, true)` (critical first), then pending decisions; `resolve_flags` falls back to it when no critical flag is open. Why: every open item must be solvable from the chat.

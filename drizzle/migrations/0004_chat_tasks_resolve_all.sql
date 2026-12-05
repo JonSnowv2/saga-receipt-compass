@@ -1,0 +1,2 @@
+ALTER TABLE public.chat_tasks DROP CONSTRAINT chat_tasks_goal_check;
+ALTER TABLE public.chat_tasks ADD CONSTRAINT chat_tasks_goal_check CHECK (goal = ANY (ARRAY['upload'::text, 'process'::text, 'full'::text, 'resolve_flags'::text, 'resolve_all'::text]));

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { finalCard, flagCard, flagChoices, matchClients, openCritical, pickClient, type A2uiMessage } from "@/lib/a2ui";
+import { finalCard, flagCard, flagChoices, flagsToResolve, matchClients, pickClient, summaryCard, type A2uiMessage } from "@/lib/a2ui";
 import type { Doc, Flag } from "@/lib/receipts";
 
 const clients = [{ name: "Construcții Nord SRL (fictiv)" }, { name: "Pixel Studio SRL (fictiv)" }];
@@ -85,7 +85,21 @@ describe("critical flag cards", () => {
       doc("c", "rejected", "critical", "C2"),
       doc("d", "flagged", "critical", "C3"),
     ];
-    expect(openCritical(docs).map((x) => x.flag.id)).toEqual(["a-C1", "d-C3"]);
+    expect(flagsToResolve(docs).map((x) => x.flag.id)).toEqual(["a-C1", "d-C3"]);
+  });
+
+  it("goes through every open flag when asked for the rest: critical ones first, then the others", () => {
+    const docs = [doc("b", "flagged", "medium", "A3"), doc("a", "flagged", "critical", "C1"), doc("c", "rejected", "medium", "A2")];
+    expect(flagsToResolve(docs, true).map((x) => x.flag.id)).toEqual(["a-C1", "b-A3"]);
+    expect(flagChoices("A3", "medium").map(([, title]) => title)).toEqual(["Ignoră (cu notă)", "Respinge bonul"]);
+  });
+
+  it("offers the next step on the summary: what is left, then approval and export", () => {
+    const intent = (docs: Parameters<typeof summaryCard>[2]) => JSON.stringify(summaryCard("s", { id: "c1", name: "X" }, docs)).match(/"literalString":"(resolve_all|full)"/)?.[1];
+    expect(intent([doc("b", "flagged", "medium", "A3")])).toBe("resolve_all");
+    expect(intent([doc("n", "needs_decision")])).toBe("resolve_all");
+    expect(intent([doc("ok1", "ok")])).toBe("full");
+    expect(intent([doc("e", "exported")])).toBeUndefined();
   });
 
   it("asks for confirmation only before deleting the duplicate", () => {

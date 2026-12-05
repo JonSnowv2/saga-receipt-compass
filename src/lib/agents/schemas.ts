@@ -77,7 +77,7 @@ export const ProfileOutput = z.object({ profile: z.string().min(1) });
 export const APPROVAL_OPTIONS = ["De acord cu agentul", "Business", "Personal"] as const;
 
 /** Chat requests that code turns into steps; "explain" and "other" are answered by the reply alone. */
-export const TaskIntent = z.enum(["upload", "process", "full", "summary", "resolve_flags"]);
+export const TaskIntent = z.enum(["upload", "process", "full", "summary", "resolve_flags", "resolve_all"]);
 /** The text model's only job in chat: understand the request and write a short reply. */
 export const ChatIntent = z.object({
   intent: z.enum([...TaskIntent.options, "explain", "other"]),

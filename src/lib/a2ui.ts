@@ -23,24 +23,30 @@ export const pickClient = <C extends Pick<Client, "id" | "name">>(clients: C[], 
   return found.length === 1 ? found[0] : clients.find((c) => c.id === currentId);
 };
 
-/** Open critical flags of the receipts still under review, in upload order: the chat shows one card for each. */
-export const openCritical = <D extends Pick<Doc, "status" | "flags">>(docs: D[]) =>
-  docs.filter(isReviewable).flatMap((doc) =>
-    doc.flags
-      .filter((f) => f.status === "open" && f.severity === "critical")
-      .sort((a, b) => a.code.localeCompare(b.code))
-      .map((flag) => ({ doc, flag })),
-  );
+const isCritical = (f: Pick<Flag, "severity">) => f.severity === "critical";
+/** Open flags of the receipts still under review, in upload order: the chat shows one card for each. Only the critical ones, or (all) the critical ones first and then the rest. */
+export const flagsToResolve = <D extends Pick<Doc, "status" | "flags">>(docs: D[], all = false) =>
+  docs
+    .filter(isReviewable)
+    .flatMap((doc) =>
+      doc.flags
+        .filter((f) => f.status === "open" && (all || isCritical(f)))
+        .sort((a, b) => a.code.localeCompare(b.code))
+        .map((flag) => ({ doc, flag })),
+    )
+    .sort((a, b) => Number(isCritical(b.flag)) - Number(isCritical(a.flag)));
 
 export type FlagChoice = "reject" | "approve" | "delete" | "dismiss";
 const DISMISS = ["dismiss", "Ignoră (cu notă)"] as const;
-/** The buttons of a critical-flag card, by flag code. */
-export const flagChoices = (code: string): (readonly [FlagChoice, string])[] =>
-  code === "C1"
-    ? [["reject", "Respinge bonul"], ["approve", "Aprobă oricum"], DISMISS]
-    : code === "C3"
-      ? [["delete", "Șterge duplicatul"], DISMISS]
-      : [["reject", code === "C2" ? "Respinge bonul (păstrez factura)" : "Respinge bonul"], DISMISS];
+/** The buttons of a flag card, by flag code; a flag that is not critical offers "Ignoră" first. */
+export const flagChoices = (code: string, severity = "critical"): (readonly [FlagChoice, string])[] =>
+  severity !== "critical"
+    ? [DISMISS, ["reject", "Respinge bonul"]]
+    : code === "C1"
+      ? [["reject", "Respinge bonul"], ["approve", "Aprobă oricum"], DISMISS]
+      : code === "C3"
+        ? [["delete", "Șterge duplicatul"], DISMISS]
+        : [["reject", code === "C2" ? "Respinge bonul (păstrez factura)" : "Respinge bonul"], DISMISS];
 
 /** Receipts the final card offers: those ready to approve, and those with an open critical flag (approved only if ticked). */
 export const finalLists = <D extends Pick<Doc, "status" | "flags">>(docs: D[]) => {
@@ -129,18 +135,18 @@ export const decisionCard = (surfaceId: string, doc: Pick<Doc, "id" | "receipt_d
     u.text("Business = cheltuială a firmei · Personal = nu intră în contabilitate", "caption"),
   ]);
 
-/** One open critical flag: explanation, suggested action, an optional note and the buttons allowed for its code. */
-export const flagCard = (surfaceId: string, doc: Pick<Doc, "receipt_data">, flag: Pick<Flag, "id" | "code" | "explanation" | "suggested_action">) =>
+/** One open flag: explanation, suggested action, an optional note and the buttons allowed for its code. */
+export const flagCard = (surfaceId: string, doc: Pick<Doc, "receipt_data">, flag: Pick<Flag, "id" | "code" | "severity" | "explanation" | "suggested_action">) =>
   card(
     surfaceId,
     (u) => [
-      u.text(`Semnalare critică · ${flag.code}`, "h3"),
+      u.text(`${isCritical(flag) ? "Semnalare critică" : "Semnalare"} · ${flag.code}`, "h3"),
       u.text(label(doc), "caption"),
       u.text(flag.explanation),
       u.text(`Acțiune sugerată: ${flag.suggested_action}`),
       u.add("TextField", { label: { literalString: "Notă (pentru „Ignoră”)" }, text: { path: "/note" } }),
       u.row(
-        flagChoices(flag.code).map(([choice, title], i) =>
+        flagChoices(flag.code, flag.severity).map(([choice, title], i) =>
           u.add("Button", {
             child: u.text(title),
             primary: i === 0,
@@ -189,7 +195,8 @@ export function finalCard(surfaceId: string, client: Pick<Client, "id">, docs: D
   );
 }
 
-export function summaryCard(surfaceId: string, client: Pick<Client, "name">, docs: Doc[]) {
+/** The summary also offers the next step as a button: what is still open, or approval and export once nothing is. */
+export function summaryCard(surfaceId: string, client: Pick<Client, "id" | "name">, docs: Doc[]) {
   const counts = panelCounts(docs);
   const critical = docs
     .filter((d) => displayState(d) === "critical")
@@ -199,6 +206,12 @@ export function summaryCard(surfaceId: string, client: Pick<Client, "name">, doc
         .map((f) => `${d.receipt_data?.supplier_name ?? "—"} · ${f.code} — ${f.explanation}`),
     );
   const pending = docs.filter((d) => d.status === "needs_decision").map(label);
+  const other = flagsToResolve(docs, true)
+    .filter((x) => !isCritical(x.flag))
+    .map((x) => `${x.doc.receipt_data?.supplier_name ?? "—"} · ${x.flag.code} — ${x.flag.explanation}`);
+  const open = flagsToResolve(docs, true).length + pending.length;
+  const next = (title: string, intent: string, u: Ui) =>
+    u.button(title, "choose_client", { client_id: { literalString: client.id }, intent: { literalString: intent } }, true);
   return card(surfaceId, (u) => [
     u.text(`Rezumat — ${client.name}`, "h3"),
     // Only the counts that are not zero, one per line.
@@ -206,6 +219,12 @@ export function summaryCard(surfaceId: string, client: Pick<Client, "name">, doc
       ? u.list(PANEL_COLUMNS.filter(([key]) => counts[key]).map(([key, title]) => `${title}: ${counts[key]}`))
       : u.text("Nu există bonuri încă."),
     ...(critical.length ? [u.add("Divider", {}), u.text("Semnalări critice", "caption"), u.list(critical)] : []),
+    ...(other.length ? [u.add("Divider", {}), u.text("Alte semnalări", "caption"), u.list(other)] : []),
     ...(pending.length ? [u.add("Divider", {}), u.text("Decizii în așteptare", "caption"), u.list(pending)] : []),
+    ...(open
+      ? [next("Rezolvă ce a rămas", "resolve_all", u)]
+      : finalLists(docs).ok.length
+        ? [next("Mergi la aprobare și export", "full", u)]
+        : []),
   ]);
 }
