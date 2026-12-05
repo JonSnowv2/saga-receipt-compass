@@ -75,15 +75,15 @@ export function A2uiSurface({
     switch (type) {
       case "Card":
         return (
-          <div key={id} className="rounded-lg border border-border bg-card p-3 text-sm">
+          <div key={id} className="rounded-lg border border-border bg-card p-4 text-[15px] leading-relaxed">
             <span className="float-right ml-2 rounded-sm border border-border px-1 font-mono text-[10px] text-muted-foreground">A2UI</span>
             {render(p["child"])}
           </div>
         );
       case "Column":
-        return <div key={id} className="flex flex-col items-start gap-2">{childrenOf(p).map(render)}</div>;
+        return <div key={id} className="flex flex-col items-start gap-3">{childrenOf(p).map(render)}</div>;
       case "Row":
-        return <div key={id} className="flex flex-wrap items-center gap-1.5">{childrenOf(p).map(render)}</div>;
+        return <div key={id} className="flex flex-wrap items-center gap-2">{childrenOf(p).map(render)}</div>;
       case "List":
         return (
           <ul key={id} className="list-disc space-y-0.5 pl-5">
@@ -95,7 +95,7 @@ export function A2uiSurface({
       case "Text": {
         const hint = p["usageHint"];
         return (
-          <p key={id} className={hint === "h3" ? "font-semibold" : hint === "caption" ? "font-mono text-xs text-muted-foreground" : ""}>
+          <p key={id} className={hint === "h3" ? "text-base font-semibold" : hint === "caption" ? "font-mono text-xs text-muted-foreground" : ""}>
             {String(value(p["text"]) ?? "")}
           </p>
         );
@@ -135,11 +135,11 @@ export function A2uiSurface({
   };
 
   return (
-    <div className="max-w-xl">
+    <div className="max-w-2xl">
       {render(surface.root)}
-      <details className="mt-1 text-xs">
+      <details className="mt-1 text-[11px]">
         <summary className="cursor-pointer text-muted-foreground">Arată JSON A2UI</summary>
-        <pre className="mt-1 max-h-64 overflow-auto rounded-lg border border-border bg-card p-2 font-mono">
+        <pre className="mt-1 max-h-64 overflow-auto rounded-lg border border-border bg-card p-2 font-mono text-xs">
           {JSON.stringify(messages, null, 2)}
         </pre>
       </details>

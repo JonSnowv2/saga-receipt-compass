@@ -185,30 +185,35 @@ function Shell({ onLogout }: { onLogout: () => void }) {
   const onAssistant = useRouterState({ select: (s) => s.location.pathname === "/asistent" });
   return (
     <div className="flex min-h-screen">
-      <nav className="sticky top-0 flex h-screen w-48 shrink-0 flex-col border-r border-border bg-card">
-        <div className="px-4 py-4 text-base font-semibold tracking-wide">TERMEN</div>
+      {/* Below md the menu shows icons only, so the page keeps its width. */}
+      <nav className="sticky top-0 flex h-screen w-12 shrink-0 flex-col border-r border-border bg-card md:w-48">
+        <div className="px-4 py-4 text-base font-semibold tracking-wide">
+          T<span className="max-md:hidden">ERMEN</span>
+        </div>
         {NAV.map(({ to, label, Icon }) => (
           <Link
             key={to}
             to={to}
+            title={label}
             activeOptions={{ exact: true, includeSearch: false }}
             className="flex items-center gap-2 border-l-2 border-transparent px-4 py-2 text-sm text-muted-foreground hover:bg-muted"
             activeProps={{ className: "border-l-primary! font-medium text-foreground!" }}
           >
-            <Icon className="size-4" />
-            {label}
+            <Icon className="size-4 shrink-0" />
+            <span className="max-md:sr-only">{label}</span>
           </Link>
         ))}
         <Link
           to="/permisiuni"
+          title="Ce poate face agentul"
           className="mt-auto flex items-center gap-1.5 px-4 py-3 text-xs text-muted-foreground hover:text-foreground"
           activeProps={{ className: "text-foreground!" }}
         >
-          <Info className="size-3.5" />
-          Ce poate face agentul
+          <Info className="size-3.5 shrink-0" />
+          <span className="max-md:sr-only">Ce poate face agentul</span>
         </Link>
       </nav>
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className={`flex min-w-0 flex-1 flex-col ${onAssistant ? "h-dvh" : ""}`}>
         <header className="flex flex-wrap items-center justify-end gap-3 border-b border-border bg-card px-4 py-2 text-sm">
           <label className="flex cursor-pointer items-center gap-2">
             <button
@@ -251,7 +256,7 @@ function Shell({ onLogout }: { onLogout: () => void }) {
             </button>
           </div>
         )}
-        <main className="flex-1 p-6">
+        <main className={onAssistant ? "min-h-0 flex-1 p-2 md:p-3" : "flex-1 p-3 md:p-6"}>
           {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
           <Outlet />
         </main>

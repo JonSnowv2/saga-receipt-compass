@@ -3,7 +3,7 @@ import { z } from "zod";
 export const VISION_MODEL = "qwen/qwen3.8-27b";
 export const TEXT_MODEL = "openai/gpt-oss-120b";
 
-const MAX_RETRIES = 5;
+const MAX_RETRIES = 8;
 
 type Part = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
 export type GroqMessage = { role: "system" | "user"; content: string | Part[] };

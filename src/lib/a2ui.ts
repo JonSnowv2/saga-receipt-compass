@@ -86,7 +86,7 @@ export const uploadCard = (surfaceId: string, client: Pick<Client, "id" | "name"
 
 export const decisionCard = (surfaceId: string, doc: Pick<Doc, "id" | "receipt_data">) =>
   card(surfaceId, (u) => [
-    u.text("Necesită decizie", "h3"),
+    u.text("Am nevoie de decizia ta", "h3"),
     u.text(label(doc), "caption"),
     u.text(
       (doc.receipt_data?.lines ?? [])
@@ -99,6 +99,7 @@ export const decisionCard = (surfaceId: string, doc: Pick<Doc, "id" | "receipt_d
         u.button(answer, "decide", { document_id: { literalString: doc.id }, answer: { literalString: answer } }, i === 0),
       ),
     ),
+    u.text("Business = cheltuială a firmei · Personal = nu intră în contabilitate", "caption"),
   ]);
 
 /** "Aprob N bonuri OK și export SAGA?": the OK receipts are listed, the critical ones each get an unticked checkbox. */
@@ -144,7 +145,10 @@ export function summaryCard(surfaceId: string, client: Pick<Client, "name">, doc
   const pending = docs.filter((d) => d.status === "needs_decision").map(label);
   return card(surfaceId, (u) => [
     u.text(`Rezumat — ${client.name}`, "h3"),
-    u.text(PANEL_COLUMNS.map(([key, title]) => `${title}: ${counts[key]}`).join(" · ")),
+    // Only the counts that are not zero, one per line.
+    docs.length
+      ? u.list(PANEL_COLUMNS.filter(([key]) => counts[key]).map(([key, title]) => `${title}: ${counts[key]}`))
+      : u.text("Nu există bonuri încă."),
     ...(critical.length ? [u.add("Divider", {}), u.text("Semnalări critice", "caption"), u.list(critical)] : []),
     ...(pending.length ? [u.add("Divider", {}), u.text("Decizii în așteptare", "caption"), u.list(pending)] : []),
   ]);

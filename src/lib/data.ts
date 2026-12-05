@@ -6,16 +6,12 @@ import { baseStatus, DOC_SELECT, must, toDoc, type Client, type Doc, type DocSta
 
 const BUCKET = "receipts";
 
-export const clientsQuery = queryOptions({
-  queryKey: ["clients"],
-  queryFn: async () => must(await supabase.from("clients").select("*").order("cui")) as Client[],
-});
+export const loadClients = async () => must(await supabase.from("clients").select("*").order("cui")) as Client[];
+export const loadDocs = async () =>
+  (must(await supabase.from("documents").select(DOC_SELECT).order("created_at")) ?? []).map(toDoc);
 
-export const docsQuery = queryOptions({
-  queryKey: ["documents"],
-  queryFn: async () =>
-    (must(await supabase.from("documents").select(DOC_SELECT).order("created_at")) ?? []).map(toDoc),
-});
+export const clientsQuery = queryOptions({ queryKey: ["clients"], queryFn: loadClients });
+export const docsQuery = queryOptions({ queryKey: ["documents"], queryFn: loadDocs });
 
 export const versionsQuery = queryOptions({
   queryKey: ["profile_versions"],

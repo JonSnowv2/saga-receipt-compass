@@ -38,8 +38,9 @@ function ApprovalCard({ approval, label }: { approval: Approval; label: string }
 }
 
 /** What the agent wrote during its runs, with A2A exchanges as expandable cards. */
-export function AgentLog() {
-  const { agentLog, agentRunning } = useApp();
+export function AgentLog({ technical = true }: { technical?: boolean }) {
+  const { agentLog: all, agentRunning } = useApp();
+  const agentLog = technical ? all : all.filter((line) => typeof line === "string");
   return (
     <>
       {agentLog.length ? (

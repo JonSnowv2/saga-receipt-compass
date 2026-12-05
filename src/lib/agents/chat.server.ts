@@ -33,7 +33,9 @@ const INTENT_PROMPT = `Ești asistentul unui contabil în aplicația TERMEN. În
 - explain: întreabă despre o semnalare; alege flag_id din lista "flags" și explică în reply, pe înțelesul unui om fără pregătire contabilă, în cel mult trei propoziții, ce înseamnă și ce e de făcut.
 - other: orice altceva; reply spune pe scurt ce poți face (încărcare, verificare, export, rezumat, explicarea unei semnalări).
 - client_name: numele clientului așa cum apare în cerere, fără să îl completezi; null dacă lipsește.
-- reply: o singură propoziție scurtă despre ce urmează. Nu spune că ai aprobat, exportat, șters sau modificat ceva: pașii îi execută aplicația, iar aprobarea și exportul le face doar contabilul, prin click.`;
+- reply: o singură propoziție scurtă (cel mult 15 cuvinte), prietenoasă, la persoana întâi, adresată cu „tu”, în cuvinte simple, fără termeni tehnici. Exemplu: „Sigur, verific acum bonurile de la Construcții Nord.”
+- Aplicația lucrează mereu cu toate bonurile clientului. Dacă cererea se referă doar la o parte din ele (de exemplu „primele 3”), spune că verifici toate bonurile clientului și că alegerea se face la final, pe card.
+- Nu spune că ai aprobat, exportat, șters sau modificat ceva: pașii îi execută aplicația, iar aprobarea și exportul le face doar contabilul, prin click.`;
 
 export async function runChat(deps: ChatDeps, props: Pick<z.infer<typeof RunBody>["forwardedProps"], "text" | "userAction">) {
   const { db, emit } = deps;
@@ -116,13 +118,13 @@ export async function runChat(deps: ChatDeps, props: Pick<z.infer<typeof RunBody
         for (const id of ids) await deps.setStatus(id, "approved");
         await setStep(task, "done");
         const ready = (await docsOf(client.id)).filter((d) => d.status === "approved").length;
-        if (!ready) return reply("Niciun bon aprobat, deci nu am ce exporta.");
+        if (!ready) return reply("Nu a fost aprobat niciun bon, așa că nu am exportat nimic.");
         // The ZIP is built in the browser, exactly as on the Export screen.
         emit({ type: EventType.CUSTOM, name: "export", value: { client_id: client.id } });
-        return reply(`Aprobarea ta a fost înregistrată pentru ${ids.length} bonuri. Exportul SAGA (${ready} bonuri) se descarcă acum.`);
+        return reply(`Gata! Am aprobat ${ids.length} bonuri, cum ai cerut. Exportul SAGA cu ${ready} bonuri se descarcă acum.`);
       }
     }
-    return reply("Această cerere nu mai este activă. Scrie din nou ce dorești.");
+    return reply("Cardul acesta nu mai este activ. Scrie-mi din nou ce dorești.");
   }
 
   if (!props.text) return;
@@ -155,7 +157,6 @@ export async function runChat(deps: ChatDeps, props: Pick<z.infer<typeof RunBody
   const found = matchClients(clients, out.client_name);
   const client = found.length === 1 ? found[0] : undefined;
   if (!client) {
-    reply("Pentru care client?");
     return card("clients", (id) => clientChoiceCard(id, clients, intent.data));
   }
   reply(out.reply);

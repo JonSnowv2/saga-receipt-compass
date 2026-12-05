@@ -1,7 +1,7 @@
 import { HttpAgent } from "@ag-ui/client";
 import { useQueryClient } from "@tanstack/react-query";
 import type { A2uiMessage } from "@/lib/a2ui";
-import { clientsQuery, docsQuery, resetDemo as resetDemoData } from "@/lib/data";
+import { loadClients, loadDocs, resetDemo as resetDemoData } from "@/lib/data";
 import { exportSaga } from "@/lib/export";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
@@ -98,10 +98,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
                   const { client_id } = event.value as { client_id: string };
                   void (async () => {
                     try {
-                      const [clients, docs] = await Promise.all([
-                        queryClient.fetchQuery({ ...clientsQuery, staleTime: 0 }),
-                        queryClient.fetchQuery({ ...docsQuery, staleTime: 0 }),
-                      ]);
+                      // Read directly, not through the query cache: the refresh at the end of the run would cancel a cached fetch.
+                      const [clients, docs] = await Promise.all([loadClients(), loadDocs()]);
                       const client = clients.find((c) => c.id === client_id);
                       if (client) await exportSaga(client, docs);
                     } catch (e) {

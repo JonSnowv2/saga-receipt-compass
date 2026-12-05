@@ -15,6 +15,16 @@ import { A2AResponse, APPROVAL_OPTIONS, ApprovalAnswer, JudgeOutput, ProfileOutp
 export type Emit = (event: { type: EventType } & Record<string, unknown>) => void;
 
 const MAX_DOCS = 10;
+/** Receipts read or judged at the same time; more only runs into the AI per-minute limit. */
+const CONCURRENCY = 3;
+/** Runs the task for every item, at most CONCURRENCY at a time. */
+async function pooled<T>(items: T[], task: (item: T) => Promise<unknown>) {
+  let next = 0;
+  const worker = async () => {
+    for (let item = items[next++]; item !== undefined; item = items[next++]) await task(item);
+  };
+  await Promise.all(Array.from({ length: Math.min(CONCURRENCY, items.length) }, worker));
+}
 const WEEKDAYS = ["duminică", "luni", "marți", "miercuri", "joi", "vineri", "sâmbătă"];
 
 const JUDGE_PROMPT = `Ești un contabil român care verifică liniile unui bon fiscal pentru o firmă client. Răspunde DOAR cu un obiect JSON, exact în această formă:
@@ -78,14 +88,16 @@ export async function runVerifier(body: unknown, origin: string, emit: Emit, loc
     });
     emit({ type: EventType.TOOL_CALL_END, toolCallId });
   };
-  /** Runs one document's step; any failure marks that document "error" and the run goes on. */
+  /** Runs one document's step; any failure marks that document "error" and the run goes on. Resolves to false on failure. */
   const guarded = async (documentId: string, step: () => Promise<void>) => {
     try {
       await step();
+      return true;
     } catch (e) {
       console.error(`verifier: document ${documentId} failed`, e);
       await setStatus(documentId, "error");
       say("Eroare la prelucrarea bonului.");
+      return false;
     }
   };
 
@@ -228,7 +240,7 @@ export async function runVerifier(body: unknown, origin: string, emit: Emit, loc
           .limit(MAX_DOCS),
       ) ?? [];
     const learned = { ...client, client_profile: profile };
-    for (const { id } of others) await guarded(id, () => judge(id, learned));
+    await pooled(others, ({ id }) => guarded(id, () => judge(id, learned)));
   };
 
   // The accountant's answer to an approval request.
@@ -258,18 +270,23 @@ export async function runVerifier(body: unknown, origin: string, emit: Emit, loc
     if (note) await learn(await loadClient(doc.client_id), note, doc.id);
   };
 
-  // The process flow: read, code checks, judgement, one receipt after another.
+  // The process flow: read and judge a few receipts at a time; the code checks stay in upload order,
+  // because the duplicate check (C3) compares a receipt with the ones before it.
   const processDocs = async (all: string[]) => {
     const documentIds = all.slice(0, MAX_DOCS);
-    for (const [i, id] of documentIds.entries()) {
-      await guarded(id, async () => {
-        const doc = await loadDoc(id);
-        say(`Citesc bonul ${i + 1} din ${documentIds.length}…`);
-        await read(doc);
-        await runCodeChecks(db, id);
-        await judge(id, await loadClient(doc.client_id));
+    let started = 0;
+    const read_ = new Set<string>();
+    await pooled(documentIds, async (id) => {
+      const ok = await guarded(id, async () => {
+        say(`Citesc bonul ${++started} din ${documentIds.length}…`);
+        await read(await loadDoc(id));
       });
-    }
+      if (ok) read_.add(id);
+    });
+    const checked: string[] = [];
+    for (const id of documentIds)
+      if (read_.has(id) && (await guarded(id, () => runCodeChecks(db, id)))) checked.push(id);
+    await pooled(checked, (id) => guarded(id, async () => judge(id, await loadClient((await loadDoc(id)).client_id))));
   };
 
   emit({ type: EventType.RUN_STARTED, ...ids });
