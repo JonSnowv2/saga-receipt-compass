@@ -15,6 +15,13 @@
       "when": 1796475963404,
       "tag": "0001_invoices_supplier_name",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796480111878,
+      "tag": "0002_chat_tasks",
+      "breakpoints": true
     }
   ]
 }

@@ -21,6 +21,7 @@ const ROWS: [string, string, string][] = [
   ["Aprobare / respingere (Update)", "Doar om", "anulare: „Anulează” până la export"],
   ["Export SAGA", "Doar om", "doar bonuri aprobate; „Marchează ca neexportat”"],
   ["Ștergere bon (Delete)", "Doar om", "ireversibil, cu confirmare"],
+  ["Comenzi în chat", "Agent", "doar pașii de mai sus; aprobarea și exportul doar prin click-ul omului"],
 ];
 
 function Permisiuni() {

@@ -14,6 +14,49 @@ export type Database = {
   }
   public: {
     Tables: {
+      chat_tasks: {
+        Row: {
+          client_id: string
+          created_at: string
+          goal: string
+          id: string
+          pending_document_id: string | null
+          step: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          goal: string
+          id?: string
+          pending_document_id?: string | null
+          step: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          goal?: string
+          id?: string
+          pending_document_id?: string | null
+          step?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "chat_tasks_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "chat_tasks_pending_document_id_fkey"
+            columns: ["pending_document_id"]
+            isOneToOne: false
+            referencedRelation: "documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       client_profile_versions: {
         Row: {
           client_id: string

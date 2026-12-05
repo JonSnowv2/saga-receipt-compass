@@ -1,14 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import JSZip from "jszip";
 import { FileDown } from "lucide-react";
 import { useState } from "react";
 import { useApp } from "@/components/app-context";
 import { Btn, Confirm } from "@/components/ui-kit";
 import { clientsQuery, docsQuery, setStatus } from "@/lib/data";
 import { pageHead } from "@/lib/head";
-import { fmtDate, fmtMoney, type Doc, type Receipt } from "@/lib/receipts";
-import { sagaArchiveName, sagaFileName, sagaXml } from "@/lib/saga";
+import { exportSaga } from "@/lib/export";
+import { fmtDate, fmtMoney, type Doc } from "@/lib/receipts";
 
 export const Route = createFileRoute("/export")({
   validateSearch: (s: Record<string, unknown>): { client?: string } =>
@@ -16,17 +15,6 @@ export const Route = createFileRoute("/export")({
   head: () => pageHead("Export", "Generează fișierele XML pentru importul bonurilor aprobate în SAGA."),
   component: ExportPage,
 });
-
-function downloadBlob(blob: Blob, filename: string) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 30_000);
-}
 
 function ExportPage() {
   const { run } = useApp();
@@ -38,22 +26,10 @@ function ExportPage() {
 
   const client = clients.find((c) => c.cui === search.client) ?? clients[0];
   const docs = allDocs.filter((d) => d.client_id === client?.id);
-  const ready = docs.filter((d): d is Doc & { receipt_data: Receipt } => d.status === "approved" && !!d.receipt_data);
+  const ready = docs.filter((d) => d.status === "approved" && !!d.receipt_data);
   const exported = docs.filter((d) => d.status === "exported");
 
-  const generate = () =>
-    client &&
-    void run(async () => {
-      const zip = new JSZip();
-      for (const d of ready) {
-        let name = sagaFileName(d.receipt_data);
-        // Two receipts with the same supplier, number and date must not overwrite each other.
-        for (let n = 2; zip.file(name); n++) name = sagaFileName(d.receipt_data).replace(".xml", `_${n}.xml`);
-        zip.file(name, sagaXml(d.receipt_data, client));
-      }
-      downloadBlob(await zip.generateAsync({ type: "blob" }), sagaArchiveName(client.cui));
-      await setStatus(ready.map((d) => d.id), "exported");
-    });
+  const generate = () => client && void run(() => exportSaga(client, docs));
 
   return (
     <div className="max-w-3xl space-y-4">

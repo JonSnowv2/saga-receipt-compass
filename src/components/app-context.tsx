@@ -1,5 +1,8 @@
 import { HttpAgent } from "@ag-ui/client";
 import { useQueryClient } from "@tanstack/react-query";
+import type { A2uiMessage } from "@/lib/a2ui";
+import { clientsQuery, docsQuery } from "@/lib/data";
+import { exportSaga } from "@/lib/export";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 export type Approval = { toolCallId: string; document_id: string; question: string; options: string[] };
@@ -7,9 +10,13 @@ export type Approval = { toolCallId: string; document_id: string; question: stri
 export type LogItem = string | { title: string; json: unknown };
 type ToolResult = { toolCallId: string; content: { document_id: string; answer: string; note: string | null } };
 
+/** One entry of the Asistent conversation: a typed request, a reply, or an A2UI card (used = already answered). */
+export type ChatItem = { role: "user" | "agent"; text: string } | { role: "a2ui"; messages: A2uiMessage[]; used?: boolean };
+
 const AGENT_URL = "/api/public/verifier-agent/agui";
 const PUBLIC_KEY: string = import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"];
 const APPROVALS_KEY = "termen_approvals";
+const CHAT_KEY = "termen_chat";
 
 type AppState = {
   demoMode: boolean;
@@ -22,6 +29,11 @@ type AppState = {
   /** Starts a verifier run; runs are queued one after another. */
   startAgent: (props: Record<string, unknown>, toolResult?: ToolResult) => void;
   answerApproval: (approval: Approval, answer: string, note: string) => void;
+  /** The Asistent conversation; kept while navigating and across a reload. */
+  chat: ChatItem[];
+  sendChat: (text: string) => void;
+  /** A click on an A2UI card: marks the card answered and starts a new run. */
+  chatAction: (surfaceId: string, action: string, context: Record<string, unknown>) => void;
   agentOpen: boolean;
   setAgentOpen: (v: boolean) => void;
   /** Runs a change, refreshes the data and reports failures in the top banner. Resolves to true on success. */
@@ -44,6 +56,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     () => JSON.parse(localStorage.getItem(APPROVALS_KEY) ?? "[]") as Approval[],
   );
   useEffect(() => localStorage.setItem(APPROVALS_KEY, JSON.stringify(approvals)), [approvals]);
+  const [chat, setChat] = useState<ChatItem[]>(() => JSON.parse(localStorage.getItem(CHAT_KEY) ?? "[]") as ChatItem[]);
+  useEffect(() => localStorage.setItem(CHAT_KEY, JSON.stringify(chat)), [chat]);
   const demoRef = useRef(demoMode);
   demoRef.current = demoMode;
   const queue = useRef<Promise<void>>(Promise.resolve());
@@ -75,6 +89,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
                 }),
               onCustomEvent: ({ event }) => {
                 if (event.name === "a2a") setAgentLog((l) => [...l, event.value as { title: string; json: unknown }]);
+                if (event.name === "a2ui") setChat((c) => [...c, { role: "a2ui", messages: event.value as A2uiMessage[] }]);
+                if (event.name === "chat") setChat((c) => [...c, { role: "agent", text: (event.value as { text: string }).text }]);
+                // Sent only after the accountant clicked "Aprobă și exportă": build the ZIP here, as the Export screen does.
+                if (event.name === "export") {
+                  const { client_id } = event.value as { client_id: string };
+                  void (async () => {
+                    try {
+                      const [clients, docs] = await Promise.all([
+                        queryClient.fetchQuery({ ...clientsQuery, staleTime: 0 }),
+                        queryClient.fetchQuery({ ...docsQuery, staleTime: 0 }),
+                      ]);
+                      const client = clients.find((c) => c.id === client_id);
+                      if (client) await exportSaga(client, docs);
+                    } catch (e) {
+                      console.error(e);
+                      setError("Exportul nu a reușit. Încearcă din ecranul Export.");
+                    } finally {
+                      await queryClient.invalidateQueries();
+                    }
+                  })();
+                }
               },
               // Every document status change arrives as a state delta: refresh tables and counts.
               onStateDeltaEvent: () => void queryClient.invalidateQueries(),
@@ -109,6 +144,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [startAgent],
   );
 
+  const sendChat = useCallback(
+    (text: string) => {
+      setChat((c) => [...c, { role: "user", text }]);
+      startAgent({ mode: "chat", text });
+    },
+    [startAgent],
+  );
+  const chatAction = useCallback(
+    (surfaceId: string, action: string, context: Record<string, unknown>) => {
+      setChat((c) =>
+        c.map((item) =>
+          item.role === "a2ui" && item.messages.some((m) => "beginRendering" in m && m.beginRendering.surfaceId === surfaceId)
+            ? { ...item, used: true }
+            : item,
+        ),
+      );
+      startAgent({ mode: "chat", userAction: { surfaceId, action, context } });
+    },
+    [startAgent],
+  );
+
   // The agent panel opens by itself during a run.
   useEffect(() => {
     if (agentRunning) setAgentOpen(true);
@@ -131,8 +187,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ demoMode, setDemoMode, agentRunning, agentLog, approvals, startAgent, answerApproval, agentOpen, setAgentOpen, run, error, clearError: () => setError(null) }),
-    [demoMode, agentRunning, agentLog, approvals, startAgent, answerApproval, agentOpen, run, error],
+    () => ({ demoMode, setDemoMode, agentRunning, agentLog, approvals, startAgent, answerApproval, chat, sendChat, chatAction, agentOpen, setAgentOpen, run, error, clearError: () => setError(null) }),
+    [demoMode, agentRunning, agentLog, approvals, startAgent, answerApproval, chat, sendChat, chatAction, agentOpen, run, error],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

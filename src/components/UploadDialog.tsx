@@ -29,7 +29,25 @@ async function toJpeg(file: Blob): Promise<Blob> {
 type Item = { blob: Blob; demoKey: string | null };
 
 export function UploadDialog({ client, onClose }: { client: Client; onClose: () => void }) {
-  const { demoMode, run, startAgent } = useApp();
+  const { startAgent } = useApp();
+  return (
+    <Modal title={`Încarcă bonuri — ${client.name}`} onClose={onClose}>
+      <UploadForm client={client} onUploaded={(ids) => startAgent({ mode: "process", document_ids: ids })} onClose={onClose} />
+    </Modal>
+  );
+}
+
+/** The photo picker and the demo receipts list; used by the dialog and by the chat's upload card. */
+export function UploadForm({
+  client,
+  onUploaded,
+  onClose,
+}: {
+  client: Client;
+  onUploaded: (ids: string[]) => void;
+  onClose?: () => void;
+}) {
+  const { demoMode, run } = useApp();
   const [files, setFiles] = useState<File[]>([]);
   const [message, setMessage] = useState<string | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
@@ -62,8 +80,8 @@ export function UploadDialog({ client, onClose }: { client: Client; onClose: () 
     });
     setProgress(null);
     // Whatever was uploaded goes to the agents, even if a later file failed.
-    if (ids.length) startAgent({ mode: "process", document_ids: ids });
-    if (ok) onClose();
+    if (ids.length) onUploaded(ids);
+    if (ok) onClose?.();
   };
 
   const demoItems = () =>
@@ -75,7 +93,7 @@ export function UploadDialog({ client, onClose }: { client: Client; onClose: () 
     );
 
   return (
-    <Modal title={`Încarcă bonuri — ${client.name}`} onClose={onClose}>
+    <>
       <div className="text-sm">
         <Btn variant="primary" className="w-full py-2.5" disabled={!!progress} onClick={() => fileRef.current?.click()}>
           <ImagePlus className="size-4" />
@@ -123,7 +141,7 @@ export function UploadDialog({ client, onClose }: { client: Client; onClose: () 
             Încarcă bonuri demo
           </Btn>
         )}
-        <Btn onClick={onClose}>Renunță</Btn>
+        {onClose && <Btn onClick={onClose}>Renunță</Btn>}
         <Btn
           variant="primary"
           disabled={!files.length || !!progress}
@@ -139,6 +157,6 @@ export function UploadDialog({ client, onClose }: { client: Client; onClose: () 
           ))}
         </div>
       )}
-    </Modal>
+    </>
   );
 }

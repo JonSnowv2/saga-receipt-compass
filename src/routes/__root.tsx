@@ -4,11 +4,12 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { Bot, ClipboardCheck, FileDown, FileText, Info, LayoutDashboard, LogOut, X } from "lucide-react";
+import { Bot, ClipboardCheck, FileDown, FileText, Info, LayoutDashboard, LogOut, MessageSquare, X } from "lucide-react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 
 import { AppProvider, useApp } from "../components/app-context";
@@ -133,6 +134,7 @@ const DEMO_EMAIL = "andrei.pop@cabinetdemo.ro";
 const DEMO_PASSWORD = "demo2026";
 
 const NAV = [
+  { to: "/asistent", label: "Asistent", Icon: MessageSquare },
   { to: "/", label: "Panou", Icon: LayoutDashboard },
   { to: "/revizuire", label: "Revizuire", Icon: ClipboardCheck },
   { to: "/facturi", label: "Facturi", Icon: FileText },
@@ -178,6 +180,8 @@ function Login({ onLogin }: { onLogin: () => void }) {
 
 function Shell({ onLogout }: { onLogout: () => void }) {
   const { demoMode, setDemoMode, agentRunning, agentOpen, setAgentOpen, error, clearError } = useApp();
+  // Asistent has its own activity feed, so the side panel is not shown there.
+  const onAssistant = useRouterState({ select: (s) => s.location.pathname === "/asistent" });
   return (
     <div className="flex min-h-screen">
       <nav className="sticky top-0 flex h-screen w-48 shrink-0 flex-col border-r border-border bg-card">
@@ -244,7 +248,7 @@ function Shell({ onLogout }: { onLogout: () => void }) {
           <Outlet />
         </main>
       </div>
-      {agentOpen && <AgentPanel />}
+      {agentOpen && !onAssistant && <AgentPanel />}
     </div>
   );
 }

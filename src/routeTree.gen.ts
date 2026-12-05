@@ -10,6 +10,7 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AsistentRouteImport } from './routes/asistent'
 import { Route as ExportRouteImport } from './routes/export'
 import { Route as FacturiRouteImport } from './routes/facturi'
 import { Route as PermisiuniRouteImport } from './routes/permisiuni'
@@ -22,6 +23,11 @@ import { Route as ApiPublicReaderAgentDotwellKnownAgentCardDotjsonRouteImport } 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AsistentRoute = AsistentRouteImport.update({
+  id: '/asistent',
+  path: '/asistent',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ExportRoute = ExportRouteImport.update({
@@ -69,6 +75,7 @@ const ApiPublicReaderAgentDotwellKnownAgentCardDotjsonRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/asistent': typeof AsistentRoute
   '/export': typeof ExportRoute
   '/facturi': typeof FacturiRoute
   '/permisiuni': typeof PermisiuniRoute
@@ -80,6 +87,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/asistent': typeof AsistentRoute
   '/export': typeof ExportRoute
   '/facturi': typeof FacturiRoute
   '/permisiuni': typeof PermisiuniRoute
@@ -92,6 +100,7 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/asistent': typeof AsistentRoute
   '/export': typeof ExportRoute
   '/facturi': typeof FacturiRoute
   '/permisiuni': typeof PermisiuniRoute
@@ -105,6 +114,7 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/asistent'
     | '/export'
     | '/facturi'
     | '/permisiuni'
@@ -116,6 +126,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/asistent'
     | '/export'
     | '/facturi'
     | '/permisiuni'
@@ -127,6 +138,7 @@ export interface FileRouteTypes {
   id:
     | '__root__'
     | '/'
+    | '/asistent'
     | '/export'
     | '/facturi'
     | '/permisiuni'
@@ -139,6 +151,7 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AsistentRoute: typeof AsistentRoute
   ExportRoute: typeof ExportRoute
   FacturiRoute: typeof FacturiRoute
   PermisiuniRoute: typeof PermisiuniRoute
@@ -156,6 +169,13 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/asistent': {
+      id: '/asistent'
+      path: '/asistent'
+      fullPath: '/asistent'
+      preLoaderRoute: typeof AsistentRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/export': {
@@ -219,6 +239,7 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AsistentRoute: AsistentRoute,
   ExportRoute: ExportRoute,
   FacturiRoute: FacturiRoute,
   PermisiuniRoute: PermisiuniRoute,

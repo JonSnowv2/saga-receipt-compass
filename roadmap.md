@@ -3,4 +3,5 @@
 - [x] Verify upload selection on desktop and the current small viewport.
 - [ ] Untrack .env / change ignore rules — blocked: Lovable requires the public .env to stay tracked and manages .gitignore; .env.local is already ignored.
 - [x] Enable token-protected local agents and document setup.
-- [x] Test local configuration and public-client safeguards; verify a real hosted-key agent run and remove its test receipt. Full local execution with the user's Groq key remains unverified on their machine.
+- [x] Test local configuration and public-client safeguards; verify a real hosted-key agent run and remove its test receipt. Full local execution with the user's Groq key remains unverified on their machine.- [x] Asistent chat screen with A2UI cards, chat_tasks steps and live feed; the seven tests run on a temporary client.
+- [ ] Not exercised in a run: "Aștept limita AI…" line, client-choice buttons, summary and explain requests.

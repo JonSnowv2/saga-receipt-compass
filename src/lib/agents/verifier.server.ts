@@ -3,6 +3,7 @@ import type { z } from "zod";
 import { agentDatabase } from "./database.server";
 import { readerToken } from "./local-config";
 import type { Json } from "@/integrations/supabase/types";
+import { runChat } from "./chat.server";
 import { runCodeChecks } from "@/lib/checks";
 import { baseStatus, DOC_SELECT, isReviewable, must, toDoc, type Client, type Doc, type DocStatus, type Line } from "@/lib/receipts";
 import { groqJson, TEXT_MODEL } from "./groq.server";
@@ -62,6 +63,7 @@ export async function runVerifier(body: unknown, origin: string, emit: Emit, loc
   };
   /** One A2A exchange, shown in the agent panel as an expandable card. */
   const a2a = (title: string, json: unknown) => emit({ type: EventType.CUSTOM, name: "a2a", value: { title, json } });
+  const onWait = () => say("Aștept limita AI…");
   const setStatus = async (documentId: string, status: DocStatus) => {
     must(await db.from("documents").update({ status }).eq("id", documentId));
     emit({ type: EventType.STATE_DELTA, delta: [{ op: "add", path: `/${documentId}`, value: status }] });
@@ -169,7 +171,7 @@ export async function runVerifier(body: unknown, origin: string, emit: Emit, loc
             },
           }),
         },
-      ]),
+      ], onWait),
     );
 
     const lines = r.lines.map((l): Line => {
@@ -205,7 +207,7 @@ export async function runVerifier(body: unknown, origin: string, emit: Emit, loc
       await groqJson(TEXT_MODEL, [
         { role: "system", content: PROFILE_PROMPT },
         { role: "user", content: `Profil actual: ${client.client_profile}\nNotă contabil: ${note}` },
-      ]),
+      ], onWait),
     );
     must(await db.from("clients").update({ client_profile: profile }).eq("id", client.id));
     must(await db.from("client_profile_versions").insert({ client_id: client.id, profile, source: "agent", note }));
@@ -256,20 +258,27 @@ export async function runVerifier(body: unknown, origin: string, emit: Emit, loc
     if (note) await learn(await loadClient(doc.client_id), note, doc.id);
   };
 
+  // The process flow: read, code checks, judgement, one receipt after another.
+  const processDocs = async (all: string[]) => {
+    const documentIds = all.slice(0, MAX_DOCS);
+    for (const [i, id] of documentIds.entries()) {
+      await guarded(id, async () => {
+        const doc = await loadDoc(id);
+        say(`Citesc bonul ${i + 1} din ${documentIds.length}…`);
+        await read(doc);
+        await runCodeChecks(db, id);
+        await judge(id, await loadClient(doc.client_id));
+      });
+    }
+  };
+
   emit({ type: EventType.RUN_STARTED, ...ids });
   try {
     const toolMessage = [...input.messages].reverse().find((m) => m.role === "tool");
     if (props.mode === "process") {
-      const documentIds = (props.document_ids ?? []).slice(0, MAX_DOCS);
-      for (const [i, id] of documentIds.entries()) {
-        await guarded(id, async () => {
-          const doc = await loadDoc(id);
-          say(`Citesc bonul ${i + 1} din ${documentIds.length}…`);
-          await read(doc);
-          await runCodeChecks(db, id);
-          await judge(id, await loadClient(doc.client_id));
-        });
-      }
+      await processDocs(props.document_ids ?? []);
+    } else if (props.mode === "chat") {
+      await runChat({ db, emit, onWait, setStatus, processDocs, answerApproval }, props);
     } else if (props.mode === "learn" && props.flag_id && props.note) {
       const flag = must(await db.from("flags").select("document_id").eq("id", props.flag_id).single());
       if (!flag) throw new Error("Flag not found");

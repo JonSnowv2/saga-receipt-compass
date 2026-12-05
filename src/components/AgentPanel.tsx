@@ -37,8 +37,38 @@ function ApprovalCard({ approval, label }: { approval: Approval; label: string }
   );
 }
 
+/** What the agent wrote during its runs, with A2A exchanges as expandable cards. */
+export function AgentLog() {
+  const { agentLog, agentRunning } = useApp();
+  return (
+    <>
+      {agentLog.length ? (
+        <ol className="space-y-1.5 text-sm">
+          {agentLog.map((line, i) =>
+            typeof line === "string" ? (
+              <li key={i} className="border-l-2 border-border pl-2">{line}</li>
+            ) : (
+              <li key={i} className="rounded-lg border border-border">
+                <details>
+                  <summary className="cursor-pointer px-2 py-1.5 text-xs font-medium">{line.title}</summary>
+                  <pre className="max-h-64 overflow-auto border-t border-border p-2 font-mono text-xs">
+                    {JSON.stringify(line.json, null, 2)}
+                  </pre>
+                </details>
+              </li>
+            ),
+          )}
+        </ol>
+      ) : (
+        <p className="text-sm text-muted-foreground">Nicio activitate a agentului.</p>
+      )}
+      {agentRunning && <p className="mt-2 text-sm text-primary">Agent lucrează…</p>}
+    </>
+  );
+}
+
 export function AgentPanel() {
-  const { agentLog, approvals, agentRunning, setAgentOpen } = useApp();
+  const { agentLog, approvals, setAgentOpen } = useApp();
   const docs = useQuery(docsQuery).data ?? [];
   const end = useRef<HTMLDivElement>(null);
   const atBottom = useRef(true);
@@ -96,27 +126,7 @@ export function AgentPanel() {
           ))}
         </ul>
       )}
-      {agentLog.length ? (
-        <ol className="space-y-1.5 text-sm">
-          {agentLog.map((line, i) =>
-            typeof line === "string" ? (
-              <li key={i} className="border-l-2 border-border pl-2">{line}</li>
-            ) : (
-              <li key={i} className="rounded-lg border border-border">
-                <details>
-                  <summary className="cursor-pointer px-2 py-1.5 text-xs font-medium">{line.title}</summary>
-                  <pre className="max-h-64 overflow-auto border-t border-border p-2 font-mono text-xs">
-                    {JSON.stringify(line.json, null, 2)}
-                  </pre>
-                </details>
-              </li>
-            ),
-          )}
-        </ol>
-      ) : (
-        <p className="text-sm text-muted-foreground">Nicio activitate a agentului.</p>
-      )}
-      {agentRunning && <p className="mt-2 text-sm text-primary">Agent lucrează…</p>}
+      <AgentLog />
       <div ref={end} />
       </div>
     </aside>
