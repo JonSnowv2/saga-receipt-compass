@@ -9,12 +9,12 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { Bot, ClipboardCheck, FileDown, FileText, Info, LayoutDashboard, LogOut, MessageSquare, X } from "lucide-react";
+import { Bot, ClipboardCheck, FileDown, FileText, Info, LayoutDashboard, LogOut, MessageSquare, RotateCcw, X } from "lucide-react";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 
 import { AppProvider, useApp } from "../components/app-context";
 import { AgentPanel } from "../components/AgentPanel";
-import { Btn } from "../components/ui-kit";
+import { Btn, Confirm } from "../components/ui-kit";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -179,7 +179,8 @@ function Login({ onLogin }: { onLogin: () => void }) {
 }
 
 function Shell({ onLogout }: { onLogout: () => void }) {
-  const { demoMode, setDemoMode, agentRunning, agentOpen, setAgentOpen, error, clearError } = useApp();
+  const { demoMode, setDemoMode, agentRunning, agentOpen, setAgentOpen, resetDemo, error, clearError } = useApp();
+  const [confirmReset, setConfirmReset] = useState(false);
   // Asistent has its own activity feed, so the side panel is not shown there.
   const onAssistant = useRouterState({ select: (s) => s.location.pathname === "/asistent" });
   return (
@@ -209,7 +210,7 @@ function Shell({ onLogout }: { onLogout: () => void }) {
       </nav>
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex flex-wrap items-center justify-end gap-3 border-b border-border bg-card px-4 py-2 text-sm">
-          <label className="mr-auto flex cursor-pointer items-center gap-2">
+          <label className="flex cursor-pointer items-center gap-2">
             <button
               type="button"
               role="switch"
@@ -222,6 +223,13 @@ function Shell({ onLogout }: { onLogout: () => void }) {
             </button>
             Mod demo
           </label>
+          {demoMode && (
+            <Btn variant="danger" disabled={agentRunning} onClick={() => setConfirmReset(true)}>
+              <RotateCcw className="size-4" />
+              Resetează demo
+            </Btn>
+          )}
+          <span className="mr-auto" />
           <span
             className={`inline-flex items-center gap-1.5 rounded-lg border border-current px-2 py-0.5 text-xs font-medium ${agentRunning ? "text-primary" : "text-muted-foreground"}`}
           >
@@ -249,6 +257,13 @@ function Shell({ onLogout }: { onLogout: () => void }) {
         </main>
       </div>
       {agentOpen && !onAssistant && <AgentPanel />}
+      {confirmReset && (
+        <Confirm
+          text="Șterge toate bonurile, semnalările și pozele?"
+          onConfirm={() => void resetDemo()}
+          onClose={() => setConfirmReset(false)}
+        />
+      )}
     </div>
   );
 }

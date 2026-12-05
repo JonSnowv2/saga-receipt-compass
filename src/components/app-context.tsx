@@ -1,7 +1,7 @@
 import { HttpAgent } from "@ag-ui/client";
 import { useQueryClient } from "@tanstack/react-query";
 import type { A2uiMessage } from "@/lib/a2ui";
-import { clientsQuery, docsQuery } from "@/lib/data";
+import { clientsQuery, docsQuery, resetDemo as resetDemoData } from "@/lib/data";
 import { exportSaga } from "@/lib/export";
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
@@ -34,6 +34,8 @@ type AppState = {
   sendChat: (text: string) => void;
   /** A click on an A2UI card: marks the card answered and starts a new run. */
   chatAction: (surfaceId: string, action: string, context: Record<string, unknown>) => void;
+  /** Empties the demo data and the conversation, open questions and agent log kept in the browser. */
+  resetDemo: () => Promise<void>;
   agentOpen: boolean;
   setAgentOpen: (v: boolean) => void;
   /** Runs a change, refreshes the data and reports failures in the top banner. Resolves to true on success. */
@@ -186,9 +188,16 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [queryClient],
   );
 
+  const resetDemo = useCallback(async () => {
+    if (!(await run(resetDemoData))) return;
+    setChat([]);
+    setApprovals([]);
+    setAgentLog([]);
+  }, [run]);
+
   const value = useMemo(
-    () => ({ demoMode, setDemoMode, agentRunning, agentLog, approvals, startAgent, answerApproval, chat, sendChat, chatAction, agentOpen, setAgentOpen, run, error, clearError: () => setError(null) }),
-    [demoMode, agentRunning, agentLog, approvals, startAgent, answerApproval, chat, sendChat, chatAction, agentOpen, run, error],
+    () => ({ demoMode, setDemoMode, agentRunning, agentLog, approvals, startAgent, answerApproval, chat, sendChat, chatAction, resetDemo, agentOpen, setAgentOpen, run, error, clearError: () => setError(null) }),
+    [demoMode, agentRunning, agentLog, approvals, startAgent, answerApproval, chat, sendChat, chatAction, resetDemo, agentOpen, run, error],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

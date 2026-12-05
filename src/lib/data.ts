@@ -91,3 +91,23 @@ export async function saveProfile(clientId: string, profile: string, note: strin
     await supabase.from("client_profile_versions").insert({ client_id: clientId, profile, source: "human", note }),
   );
 }
+
+/** Demo reset: removes every receipt (its read data and flags go with it), chat task and stored image, and puts each client back on its seed profile. Clients and invoices stay. */
+export async function resetDemo() {
+  const all = "00000000-0000-0000-0000-000000000000";
+  const clients = must(await supabase.from("clients").select("id")) ?? [];
+  for (const { id } of clients) {
+    // Images are stored as <client id>/<file>; list until the folder is empty.
+    for (;;) {
+      const files = must(await supabase.storage.from(BUCKET).list(id, { limit: 100 })) ?? [];
+      if (!files.length) break;
+      must(await supabase.storage.from(BUCKET).remove(files.map((f) => `${id}/${f.name}`)));
+    }
+  }
+  must(await supabase.from("chat_tasks").delete().neq("id", all));
+  must(await supabase.from("documents").delete().neq("id", all));
+  const seeds = must(await supabase.from("client_profile_versions").select("client_id, profile").eq("source", "seed")) ?? [];
+  for (const seed of seeds)
+    must(await supabase.from("clients").update({ client_profile: seed.profile }).eq("id", seed.client_id));
+  must(await supabase.from("client_profile_versions").delete().neq("source", "seed"));
+}
