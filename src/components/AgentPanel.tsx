@@ -41,9 +41,7 @@ export function AgentPanel() {
   const { agentLog, approvals, agentRunning, setAgentOpen } = useApp();
   const docs = useQuery(docsQuery).data ?? [];
   const end = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    end.current?.scrollIntoView({ block: "nearest" });
-  }, [agentLog.length]);
+  const atBottom = useRef(true);
 
   // One card per receipt waiting for a decision. The agent's question is used when this browser received it;
   // otherwise (another device, cleared storage) the card is rebuilt from the uncertain lines.
@@ -60,6 +58,13 @@ export function AgentPanel() {
     return [{ approval, label: `${r.supplier_name ?? "—"} · nr. ${r.receipt_number ?? "—"}` }];
   });
 
+  // Follow new log lines only while the accountant is already at the end and no decision card is waiting,
+  // so the panel never moves away from a card being answered.
+  const waiting = open.length > 0;
+  useEffect(() => {
+    if (atBottom.current && !waiting) end.current?.scrollIntoView({ block: "nearest" });
+  }, [agentLog.length, waiting]);
+
   return (
     // Docked beside the page (not over it), so the screens stay usable while the agent works.
     <aside aria-label="Panou agent" className="sticky top-0 flex h-screen w-[360px] shrink-0 flex-col border-l border-border bg-card">
@@ -69,7 +74,13 @@ export function AgentPanel() {
           <X className="size-4" />
         </button>
       </header>
-      <div className="flex-1 overflow-y-auto p-4">
+      <div
+        className="flex-1 overflow-y-auto p-4"
+        onScroll={(e) => {
+          const el = e.currentTarget;
+          atBottom.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40;
+        }}
+      >
       {open.length > 0 && (
         <ul className="mb-4 space-y-2">
           {open.map(({ approval, label }) => (
