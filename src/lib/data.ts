@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 import { runCodeChecks } from "./checks";
 import { baseStatus, DOC_SELECT, must, toDoc, type Client, type Doc, type DocStatus, type Flag, type Invoice, type Line, type ProfileVersion, type Receipt } from "./receipts";
+import { randomUUID } from "./utils";
 
 const BUCKET = "receipts";
 
@@ -44,7 +45,7 @@ export const signedUrlQuery = (path: string) =>
 
 export async function uploadReceipt(clientId: string, file: Blob, demoKey: string | null) {
   const ext = file.type === "image/jpeg" ? "jpg" : "png";
-  const path = `${clientId}/${crypto.randomUUID()}.${ext}`;
+  const path = `${clientId}/${randomUUID()}.${ext}`;
   must(await supabase.storage.from(BUCKET).upload(path, file, { contentType: file.type }));
   const row = must(
     await supabase.from("documents").insert({ client_id: clientId, file_path: path, demo_key: demoKey }).select("id").single(),
