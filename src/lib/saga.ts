@@ -23,6 +23,8 @@ export const SAGA_LINE_FIELDS: [name: string, value: (l: Line, index: number) =>
 export const sagaFileName = (r: Receipt) =>
   `F_${r.supplier_cui ?? ""}_${r.receipt_number ?? ""}_${r.receipt_date ?? ""}.xml`;
 
+export const sagaArchiveName = (cui: string) => `SAGA_${cui}.zip`;
+
 export function sagaXml(r: Receipt, client: Pick<Client, "name" | "cui">): string {
   const date = (r.receipt_date ?? "").split("-").reverse().join(".");
   const lines = r.lines

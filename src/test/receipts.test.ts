@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { baseStatus, displayState, matchesClient, panelCounts, sortForPanel, sortForReview, type Doc, type Flag, type Receipt } from "@/lib/receipts";
 import { codeChecks } from "@/lib/checks";
-import { SAGA_LINE_FIELDS, sagaFileName, sagaXml } from "@/lib/saga";
+import { SAGA_LINE_FIELDS, sagaArchiveName, sagaFileName, sagaXml } from "@/lib/saga";
 
 const flag = (severity: Flag["severity"], status: Flag["status"] = "open") => ({ severity, status }) as Flag;
 const doc = (status: Doc["status"], flags: Flag[] = []) => ({ status, flags });
@@ -29,6 +29,9 @@ describe("review order", () => {
 });
 
 describe("SAGA export", () => {
+  it("names the archive by client without a fixed month", () => {
+    expect(sagaArchiveName("RO10000001")).toBe("SAGA_RO10000001.zip");
+  });
   const receipt: Receipt = {
     document_id: "d",
     supplier_name: "Dedeman (fictiv)",

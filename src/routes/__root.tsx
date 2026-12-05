@@ -194,7 +194,6 @@ function Shell({ onLogout }: { onLogout: () => void }) {
             {label}
           </Link>
         ))}
-        <p className="mt-6 px-4 font-mono text-xs text-muted-foreground">Decembrie 2026</p>
         <Link
           to="/permisiuni"
           className="mt-auto flex items-center gap-1.5 px-4 py-3 text-xs text-muted-foreground hover:text-foreground"

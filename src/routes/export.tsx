@@ -8,7 +8,7 @@ import { Btn, Confirm } from "@/components/ui-kit";
 import { clientsQuery, docsQuery, setStatus } from "@/lib/data";
 import { pageHead } from "@/lib/head";
 import { fmtDate, fmtMoney, type Doc, type Receipt } from "@/lib/receipts";
-import { sagaFileName, sagaXml } from "@/lib/saga";
+import { sagaArchiveName, sagaFileName, sagaXml } from "@/lib/saga";
 
 export const Route = createFileRoute("/export")({
   validateSearch: (s: Record<string, unknown>): { client?: string } =>
@@ -51,7 +51,7 @@ function ExportPage() {
         for (let n = 2; zip.file(name); n++) name = sagaFileName(d.receipt_data).replace(".xml", `_${n}.xml`);
         zip.file(name, sagaXml(d.receipt_data, client));
       }
-      downloadBlob(await zip.generateAsync({ type: "blob" }), `SAGA_${client.cui}_2026-12.zip`);
+      downloadBlob(await zip.generateAsync({ type: "blob" }), sagaArchiveName(client.cui));
       await setStatus(ready.map((d) => d.id), "exported");
     });
 

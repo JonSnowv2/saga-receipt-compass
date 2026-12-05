@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { ImagePlus } from "lucide-react";
 import { uploadReceipt } from "@/lib/data";
 import { DEMO_RECEIPTS } from "@/lib/demo-receipts";
 import type { Client } from "@/lib/receipts";
@@ -33,6 +34,7 @@ export function UploadDialog({ client, onClose }: { client: Client; onClose: () 
   const [message, setMessage] = useState<string | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
   const demoRef = useRef<HTMLDivElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   const demo = DEMO_RECEIPTS.filter((r) => r.clientCui === client.cui);
   const [unchecked, setUnchecked] = useState<string[]>([]);
   const chosen = demo.filter((r) => !unchecked.includes(r.key));
@@ -74,17 +76,28 @@ export function UploadDialog({ client, onClose }: { client: Client; onClose: () 
 
   return (
     <Modal title={`Încarcă bonuri — ${client.name}`} onClose={onClose}>
-      <label className="block text-sm">
-        <span className="text-muted-foreground">Fotografii sau imagini, cel mult {MAX_FILES}</span>
+      <div className="text-sm">
+        <Btn variant="primary" className="w-full py-2.5" disabled={!!progress} onClick={() => fileRef.current?.click()}>
+          <ImagePlus className="size-4" />
+          Alege fotografii de bonuri
+        </Btn>
         <input
+          ref={fileRef}
           type="file"
+          aria-label="Alege fotografii de bonuri"
           accept="image/*"
           capture="environment"
           multiple
-          className="mt-2 block w-full text-sm"
+          className="hidden"
           onChange={(e) => pick([...(e.target.files ?? [])])}
         />
-      </label>
+        <p className="mt-2 text-xs text-muted-foreground">Fotografii sau imagini, cel mult {MAX_FILES}</p>
+        {!!files.length && (
+          <ul className="mt-2 space-y-1">
+            {files.map((file, i) => <li key={i} className="break-all">{file.name}</li>)}
+          </ul>
+        )}
+      </div>
       {message && <p className="mt-2 text-sm text-destructive">{message}</p>}
       {progress && <p className="mt-2 text-sm text-muted-foreground">{progress}</p>}
       {demoMode && (

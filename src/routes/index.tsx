@@ -9,7 +9,7 @@ import { matchesClient, PANEL_COLUMNS, panelCounts, sortForPanel } from "@/lib/r
 export const Route = createFileRoute("/")({
   validateSearch: (s: Record<string, unknown>): { q?: string } =>
     typeof s["q"] === "string" && s["q"] ? { q: s["q"] } : {},
-  head: () => pageHead("Panou", "Situația bonurilor fiscale pe fiecare client, în decembrie 2026."),
+  head: () => pageHead("Panou", "Situația bonurilor fiscale pe fiecare client."),
   component: Index,
 });
 

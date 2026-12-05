@@ -1,0 +1,3 @@
+- [x] Remove fixed-month display and export naming; retain receipt and invoice dates.
+- [x] Replace the native photo picker with a clear button and selected filenames.
+- [x] Verify upload selection on desktop and the current small viewport.
