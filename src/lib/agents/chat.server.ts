@@ -4,7 +4,7 @@ import { clientChoiceCard, decisionCard, finalCard, finalLists, matchClients, su
 import type { Tables } from "@/integrations/supabase/types";
 import { DOC_SELECT, must, toDoc, type Client, type DocStatus } from "@/lib/receipts";
 import type { agentDatabase } from "./database.server";
-import { groqJson, TEXT_MODEL } from "./groq.server";
+import { CHAT_MODEL, groqJson } from "./groq.server";
 import { ChatIntent, TaskIntent, type RunBody } from "./schemas";
 import type { Emit } from "./verifier.server";
 
@@ -144,7 +144,7 @@ export async function runChat(deps: ChatDeps, props: Pick<z.infer<typeof RunBody
     : [];
   const out = ChatIntent.parse(
     await groqJson(
-      TEXT_MODEL,
+      CHAT_MODEL,
       [
         { role: "system", content: INTENT_PROMPT },
         { role: "user", content: JSON.stringify({ request: props.text, clients: clients.map((c) => c.name), flags: flags.slice(0, 30) }) },

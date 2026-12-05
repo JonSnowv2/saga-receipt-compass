@@ -2,6 +2,8 @@ import { z } from "zod";
 
 export const VISION_MODEL = "qwen/qwen3.8-27b";
 export const TEXT_MODEL = "openai/gpt-oss-120b";
+/** Only for understanding a chat message (intent + short reply). The Groq account has no llama-3.1-8b-instant. */
+export const CHAT_MODEL = "openai/gpt-oss-20b";
 
 const MAX_RETRIES = 8;
 
@@ -19,7 +21,14 @@ export async function groqJson(model: string, messages: GroqMessage[], onWait?: 
     fetch("https://api.groq.com/openai/v1/chat/completions", {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model, temperature: 0, response_format: { type: "json_object" }, messages }),
+      body: JSON.stringify({
+        model,
+        temperature: 0,
+        response_format: { type: "json_object" },
+        // Less thinking, faster answers; only the gpt-oss models take this setting.
+        ...(model.startsWith("openai/gpt-oss") ? { reasoning_effort: "low" } : {}),
+        messages,
+      }),
     });
   let res = await send();
   // The account's per-minute limit is easy to reach in a run of several receipts: wait as told and try again.
