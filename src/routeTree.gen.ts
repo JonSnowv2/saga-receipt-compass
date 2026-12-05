@@ -10,33 +10,63 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as ExportRouteImport } from './routes/export'
+import { Route as PermisiuniRouteImport } from './routes/permisiuni'
+import { Route as RevizuireRouteImport } from './routes/revizuire'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ExportRoute = ExportRouteImport.update({
+  id: '/export',
+  path: '/export',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PermisiuniRoute = PermisiuniRouteImport.update({
+  id: '/permisiuni',
+  path: '/permisiuni',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RevizuireRoute = RevizuireRouteImport.update({
+  id: '/revizuire',
+  path: '/revizuire',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/export': typeof ExportRoute
+  '/permisiuni': typeof PermisiuniRoute
+  '/revizuire': typeof RevizuireRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/export': typeof ExportRoute
+  '/permisiuni': typeof PermisiuniRoute
+  '/revizuire': typeof RevizuireRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/export': typeof ExportRoute
+  '/permisiuni': typeof PermisiuniRoute
+  '/revizuire': typeof RevizuireRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths: '/' | '/export' | '/permisiuni' | '/revizuire'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to: '/' | '/export' | '/permisiuni' | '/revizuire'
+  id: '__root__' | '/' | '/export' | '/permisiuni' | '/revizuire'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  ExportRoute: typeof ExportRoute
+  PermisiuniRoute: typeof PermisiuniRoute
+  RevizuireRoute: typeof RevizuireRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -48,11 +78,35 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/export': {
+      id: '/export'
+      path: '/export'
+      fullPath: '/export'
+      preLoaderRoute: typeof ExportRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/permisiuni': {
+      id: '/permisiuni'
+      path: '/permisiuni'
+      fullPath: '/permisiuni'
+      preLoaderRoute: typeof PermisiuniRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/revizuire': {
+      id: '/revizuire'
+      path: '/revizuire'
+      fullPath: '/revizuire'
+      preLoaderRoute: typeof RevizuireRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  ExportRoute: ExportRoute,
+  PermisiuniRoute: PermisiuniRoute,
+  RevizuireRoute: RevizuireRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

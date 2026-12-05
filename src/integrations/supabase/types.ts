@@ -1,0 +1,399 @@
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
+
+export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "17.1"
+  }
+  public: {
+    Tables: {
+      client_profile_versions: {
+        Row: {
+          client_id: string
+          created_at: string
+          id: string
+          note: string | null
+          profile: string
+          source: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          id?: string
+          note?: string | null
+          profile: string
+          source: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          id?: string
+          note?: string | null
+          profile?: string
+          source?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "client_profile_versions_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      clients: {
+        Row: {
+          caen_code: string
+          caen_label: string
+          client_profile: string
+          cui: string
+          id: string
+          name: string
+        }
+        ComputedFields: never
+        Insert: {
+          caen_code: string
+          caen_label: string
+          client_profile?: string
+          cui: string
+          id?: string
+          name: string
+        }
+        Update: {
+          caen_code?: string
+          caen_label?: string
+          client_profile?: string
+          cui?: string
+          id?: string
+          name?: string
+        }
+        Relationships: []
+      }
+      demo_reader_results: {
+        Row: {
+          demo_key: string
+          result: NonNullable<Json>
+        }
+        ComputedFields: never
+        Insert: {
+          demo_key: string
+          result: NonNullable<Json>
+        }
+        Update: {
+          demo_key?: string
+          result?: NonNullable<Json>
+        }
+        Relationships: []
+      }
+      documents: {
+        Row: {
+          client_id: string
+          created_at: string
+          demo_key: string | null
+          file_path: string
+          id: string
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          created_at?: string
+          demo_key?: string | null
+          file_path: string
+          id?: string
+          status?: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          demo_key?: string | null
+          file_path?: string
+          id?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "documents_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      flags: {
+        Row: {
+          code: string
+          document_id: string
+          explanation: string
+          id: string
+          note: string | null
+          resolved_by: string | null
+          severity: string
+          status: string
+          suggested_action: string
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          document_id: string
+          explanation: string
+          id?: string
+          note?: string | null
+          resolved_by?: string | null
+          severity: string
+          status?: string
+          suggested_action?: string
+        }
+        Update: {
+          code?: string
+          document_id?: string
+          explanation?: string
+          id?: string
+          note?: string | null
+          resolved_by?: string | null
+          severity?: string
+          status?: string
+          suggested_action?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "flags_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: false
+            referencedRelation: "documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      invoices: {
+        Row: {
+          client_id: string
+          id: string
+          issue_date: string
+          number: string
+          supplier_cui: string
+          total: number
+        }
+        ComputedFields: never
+        Insert: {
+          client_id: string
+          id?: string
+          issue_date: string
+          number: string
+          supplier_cui: string
+          total: number
+        }
+        Update: {
+          client_id?: string
+          id?: string
+          issue_date?: string
+          number?: string
+          supplier_cui?: string
+          total?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "invoices_client_id_fkey"
+            columns: ["client_id"]
+            isOneToOne: false
+            referencedRelation: "clients"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      receipt_data: {
+        Row: {
+          buyer_cui: string | null
+          document_id: string
+          human_edited_fields: string[]
+          is_fiscal_receipt: boolean | null
+          lines: NonNullable<Json>
+          receipt_date: string | null
+          receipt_number: string | null
+          supplier_cui: string | null
+          supplier_name: string | null
+          total: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          buyer_cui?: string | null
+          document_id: string
+          human_edited_fields?: string[]
+          is_fiscal_receipt?: boolean | null
+          lines?: NonNullable<Json>
+          receipt_date?: string | null
+          receipt_number?: string | null
+          supplier_cui?: string | null
+          supplier_name?: string | null
+          total?: number | null
+        }
+        Update: {
+          buyer_cui?: string | null
+          document_id?: string
+          human_edited_fields?: string[]
+          is_fiscal_receipt?: boolean | null
+          lines?: NonNullable<Json>
+          receipt_date?: string | null
+          receipt_number?: string | null
+          supplier_cui?: string | null
+          supplier_name?: string | null
+          total?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "receipt_data_document_id_fkey"
+            columns: ["document_id"]
+            isOneToOne: true
+            referencedRelation: "documents"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      [_ in never]: never
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
+    }
+  }
+}
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends (DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never) = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends (DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never) = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends (PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never) = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {},
+  },
+} as const

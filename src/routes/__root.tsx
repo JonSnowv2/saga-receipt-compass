@@ -8,7 +8,11 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { Bot, ClipboardCheck, FileDown, LayoutDashboard, LogOut, ShieldCheck, X } from "lucide-react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+
+import { AppProvider, useApp } from "../components/app-context";
+import { Btn, Drawer } from "../components/ui-kit";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
@@ -75,22 +79,26 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
-    // Replace these placeholders with the app's name and description when first building the app.
     // Each content route, / included, must still set its own head(). Never add og:image or
     // twitter:image here: every page without its own would inherit the root's preview image.
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "Lovable App" },
-      { name: "description", content: "Lovable Generated Project" },
+      { title: "TERMEN" },
+      { name: "description", content: "Bonuri fiscale citite de agenți AI, verificate de contabil și exportate în SAGA." },
       { name: "author", content: "Lovable" },
-      { property: "og:title", content: "Lovable App" },
-      { property: "og:description", content: "Lovable Generated Project" },
+      { property: "og:title", content: "TERMEN" },
+      { property: "og:description", content: "Bonuri fiscale citite de agenți AI, verificate de contabil și exportate în SAGA." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
-      { name: "twitter:site", content: "@Lovable" },
     ],
     links: [
+      { rel: "preconnect", href: "https://fonts.googleapis.com" },
+      { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
+      {
+        rel: "stylesheet",
+        href: "https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap",
+      },
       {
         rel: "stylesheet",
         href: appCss,
@@ -106,7 +114,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function RootShell({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="ro">
       <head>
         <HeadContent />
       </head>
@@ -118,13 +126,147 @@ function RootShell({ children }: { children: ReactNode }) {
   );
 }
 
+// Cosmetic login for the demo: one fixed account and a browser flag, no real accounts.
+const AUTH_KEY = "termen_auth";
+const DEMO_EMAIL = "andrei.pop@cabinetdemo.ro";
+const DEMO_PASSWORD = "demo2026";
+
+const NAV = [
+  { to: "/", label: "Panou", Icon: LayoutDashboard },
+  { to: "/revizuire", label: "Revizuire", Icon: ClipboardCheck },
+  { to: "/export", label: "Export", Icon: FileDown },
+  { to: "/permisiuni", label: "Permisiuni", Icon: ShieldCheck },
+] as const;
+
+function Login({ onLogin }: { onLogin: () => void }) {
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [failed, setFailed] = useState(false);
+  const field = "mt-1 w-full rounded-lg border border-input bg-card px-3 py-2 text-sm";
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (email.trim() === DEMO_EMAIL && password === DEMO_PASSWORD) {
+      localStorage.setItem(AUTH_KEY, "1");
+      onLogin();
+    } else setFailed(true);
+  };
+
+  return (
+    <main className="flex min-h-screen items-center justify-center px-4">
+      <form onSubmit={submit} className="w-full max-w-sm rounded-lg border border-border bg-card p-6">
+        <h1 className="text-xl font-semibold tracking-wide">TERMEN</h1>
+        <p className="mt-1 text-sm text-muted-foreground">Autentificare contabil</p>
+        <label className="mt-5 block text-sm">
+          Email
+          <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={field} autoComplete="username" />
+        </label>
+        <label className="mt-3 block text-sm">
+          Parolă
+          <input type="password" value={password} onChange={(e) => setPassword(e.target.value)} className={field} autoComplete="current-password" />
+        </label>
+        {failed && <p role="alert" className="mt-3 text-sm text-destructive">Email sau parolă incorectă</p>}
+        <Btn type="submit" variant="primary" className="mt-4 w-full">Autentificare</Btn>
+        <p className="mt-4 text-xs text-muted-foreground">
+          Cont demo: <span className="font-mono">{DEMO_EMAIL}</span> / <span className="font-mono">{DEMO_PASSWORD}</span>
+        </p>
+      </form>
+    </main>
+  );
+}
+
+function Shell({ onLogout }: { onLogout: () => void }) {
+  const { demoMode, setDemoMode, agentRunning, agentOpen, setAgentOpen, error, clearError } = useApp();
+  return (
+    <div className="flex min-h-screen">
+      <nav className="w-48 shrink-0 border-r border-border bg-card">
+        <div className="px-4 py-4 text-base font-semibold tracking-wide">TERMEN</div>
+        {NAV.map(({ to, label, Icon }) => (
+          <Link
+            key={to}
+            to={to}
+            activeOptions={{ exact: true, includeSearch: false }}
+            className="flex items-center gap-2 border-l-2 border-transparent px-4 py-2 text-sm text-muted-foreground hover:bg-muted"
+            activeProps={{ className: "border-l-primary! font-medium text-foreground!" }}
+          >
+            <Icon className="size-4" />
+            {label}
+          </Link>
+        ))}
+        <p className="mt-6 px-4 font-mono text-xs text-muted-foreground">Decembrie 2026</p>
+      </nav>
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex flex-wrap items-center justify-end gap-3 border-b border-border bg-card px-4 py-2 text-sm">
+          <label className="mr-auto flex cursor-pointer items-center gap-2">
+            <button
+              type="button"
+              role="switch"
+              aria-checked={demoMode}
+              aria-label="Mod demo"
+              onClick={() => setDemoMode(!demoMode)}
+              className={`h-5 w-9 rounded-full border border-border p-0.5 ${demoMode ? "bg-primary" : "bg-muted"}`}
+            >
+              <span className={`block size-3.5 rounded-full bg-card transition-transform ${demoMode ? "translate-x-4" : ""}`} />
+            </button>
+            Mod demo
+          </label>
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-lg border border-current px-2 py-0.5 text-xs font-medium ${agentRunning ? "text-primary" : "text-muted-foreground"}`}
+          >
+            <Bot className="size-3.5" />
+            {agentRunning ? "Agent lucrează…" : "Agent inactiv"}
+          </span>
+          <Btn onClick={() => setAgentOpen(!agentOpen)}>Panou agent</Btn>
+          <span>Andrei Pop (Contabil)</span>
+          <Btn onClick={onLogout}>
+            <LogOut className="size-4" />
+            Deconectare
+          </Btn>
+        </header>
+        {error && (
+          <div role="alert" className="flex items-center justify-between border-b border-border bg-card px-4 py-2 text-sm text-destructive">
+            {error}
+            <button type="button" aria-label="Închide mesajul" onClick={clearError}>
+              <X className="size-4" />
+            </button>
+          </div>
+        )}
+        <main className="flex-1 p-6">
+          {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+          <Outlet />
+        </main>
+      </div>
+      {agentOpen && (
+        <Drawer title="Panou agent" width={360} onClose={() => setAgentOpen(false)}>
+          <p className="text-sm text-muted-foreground">Nicio activitate a agentului.</p>
+        </Drawer>
+      )}
+    </div>
+  );
+}
+
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  // null until the browser has read the login flag, so the server and first client render match.
+  const [authed, setAuthed] = useState<boolean | null>(null);
+  useEffect(() => setAuthed(localStorage.getItem(AUTH_KEY) === "1"), []);
 
   return (
     <QueryClientProvider client={queryClient}>
-      {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-      <Outlet />
+      {authed === null ? (
+        <div className="min-h-screen" />
+      ) : authed ? (
+        <AppProvider>
+          <Shell
+            onLogout={() => {
+              localStorage.removeItem(AUTH_KEY);
+              setAuthed(false);
+            }}
+          />
+        </AppProvider>
+      ) : (
+        <Login onLogin={() => setAuthed(true)} />
+      )}
     </QueryClientProvider>
   );
 }

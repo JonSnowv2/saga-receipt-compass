@@ -28,3 +28,12 @@ use the editor.
   own key and store it in Secrets.
 - **Secrets.** Lovable manages them. Do not put secret values in the repo.
 <!-- LOVABLE:END -->
+
+## Project rules
+
+- Routing is TanStack Router (the stack's fixed router), standing in for react-router in the brief's allowed-library list. Why: other routers are not supported here.
+- App UI uses only the brief's allowed libraries; dialogs, drawers, buttons and chips are hand-written in `src/components/ui-kit.tsx`, not the shadcn/Radix files in `src/components/ui`. Why: the brief restricts libraries.
+- The login is a cosmetic browser flag, so pages load data in the browser with `useQuery` after the gate in `__root.tsx`, through the functions in `src/lib/data.ts`. Why: there is no session the server could read.
+- Pure receipt rules (status display, sort order, SAGA XML) live in `src/lib/receipts.ts` and `src/lib/saga.ts` with no network imports, tested in `src/test/receipts.test.ts`. Why: tests must run without a backend.
+- The fields of a SAGA `<Linie>` are defined once, in `SAGA_LINE_FIELDS`. Why: the brief requires one constant.
+- No AI calls or edge functions until the user sends Part 2; `runCodeChecks` in `src/lib/checks.ts` and the agent state in `src/components/app-context.tsx` are the hooks for it. Why: the user asked for Part 1 only.

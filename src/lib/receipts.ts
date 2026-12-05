@@ -1,0 +1,110 @@
+// Shared types and pure rules for receipts (no network access here, so tests can import it).
+export type DocStatus =
+  | "processing"
+  | "ok"
+  | "flagged"
+  | "needs_decision"
+  | "approved"
+  | "rejected"
+  | "exported"
+  | "error";
+
+export type Line = {
+  line_no: number;
+  description: string;
+  qty: number;
+  unit_price: number;
+  vat_rate: number;
+  line_total: number;
+  verdict?: string | null;
+  deductibility?: string | null;
+  account_code?: string | null;
+  reason?: string | null;
+  overridden_by_human?: boolean;
+};
+
+export type Flag = {
+  id: string;
+  document_id: string;
+  code: string;
+  severity: "medium" | "critical";
+  explanation: string;
+  suggested_action: string;
+  status: "open" | "resolved" | "dismissed";
+  resolved_by: "human" | "agent" | null;
+  note: string | null;
+};
+
+export type Receipt = {
+  document_id: string;
+  supplier_name: string | null;
+  supplier_cui: string | null;
+  buyer_cui: string | null;
+  receipt_number: string | null;
+  receipt_date: string | null;
+  total: number | null;
+  is_fiscal_receipt: boolean | null;
+  human_edited_fields: string[];
+  lines: Line[];
+};
+
+export type Doc = {
+  id: string;
+  client_id: string;
+  file_path: string;
+  demo_key: string | null;
+  status: DocStatus;
+  created_at: string;
+  receipt_data: Receipt | null;
+  flags: Flag[];
+};
+
+export type Client = {
+  id: string;
+  name: string;
+  cui: string;
+  caen_code: string;
+  caen_label: string;
+  client_profile: string;
+};
+
+export type ProfileVersion = {
+  id: string;
+  client_id: string;
+  profile: string;
+  source: "seed" | "agent" | "human";
+  note: string | null;
+  created_at: string;
+};
+
+export type DisplayState = DocStatus | "critical";
+
+const REVIEWABLE: DocStatus[] = ["ok", "flagged", "needs_decision"];
+export const isReviewable = (d: Pick<Doc, "status">) => REVIEWABLE.includes(d.status);
+
+const openFlags = (flags: Pick<Flag, "status" | "severity">[]) =>
+  flags.filter((f) => f.status === "open");
+export const hasOpenCritical = (d: Pick<Doc, "flags">) =>
+  openFlags(d.flags).some((f) => f.severity === "critical");
+
+/** What the Stare chip shows: an open critical flag turns a reviewable receipt into "Critic". */
+export const displayState = (d: Pick<Doc, "status" | "flags">): DisplayState =>
+  isReviewable(d) && hasOpenCritical(d) ? "critical" : d.status;
+
+const ORDER: DisplayState[] = ["critical", "needs_decision", "flagged", "ok"];
+const rank = (d: Pick<Doc, "status" | "flags">) => {
+  const i = ORDER.indexOf(displayState(d));
+  return i === -1 ? ORDER.length : i;
+};
+/** Critic, Necesită decizie, Semnalat, OK, then the rest. */
+export const sortForReview = <T extends Pick<Doc, "status" | "flags">>(docs: T[]): T[] =>
+  [...docs].sort((a, b) => rank(a) - rank(b));
+
+/** The state a receipt returns to after "Anulează" or after its flags change. */
+export const baseStatus = (flags: Pick<Flag, "status" | "severity">[]): DocStatus =>
+  openFlags(flags).length > 0 ? "flagged" : "ok";
+
+export const shortName = (name: string) => name.replace(/ SRL.*$/, "");
+export const fmtDate = (iso: string | null) =>
+  iso ? iso.slice(0, 10).split("-").reverse().join(".") : "—";
+export const fmtMoney = (n: number | null) => (n == null ? "—" : n.toFixed(2));
