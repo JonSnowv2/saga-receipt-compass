@@ -38,7 +38,7 @@ use the editor.
 - The fields of a SAGA `<Linie>` are defined once, in `SAGA_LINE_FIELDS`. Why: the brief requires one constant.
 - Code checks C1–C3 are implemented once, in `runCodeChecks` (`src/lib/checks.ts`), and called from both the verifier and after a field edit. Why: the user requires one shared implementation.
 - The agents are server routes: the hosted reader requires the service-key bearer, development loopback requests require LOCAL_AGENT_TOKEN, and the verifier retains its public-key check. Why: local execution must not bypass hosted authorization.
-- The reader's A2A handler is `handleReader` (`reader-a2a.server.ts`), shared by its route and the verifier, which calls it in-process when the HTTP answer is not JSON. Why: preview gateways block server-to-server calls.
+- The reader's A2A handler is `handleReader` (`reader-a2a.server.ts`), shared by its route and the verifier, which calls it in-process when the HTTP answer is not JSON. Why: preview gateways block such calls.
 - Agent database access comes from `database.server.ts` inside authorized handlers: admin client when hosted, publishable client locally. Why: Cloud service keys are unavailable locally.
 - Local server settings load through a serve-only Vite plugin; `.env.example` has empty secret fields. Why: local secrets must never enter browser bundles or Git.
 - Groq is called only from `src/lib/agents/groq.server.ts` with `GROQ_API_KEY`; model ids live there. Why: the key must never reach the browser.
@@ -54,6 +54,6 @@ use the editor.
 - A2A exchanges reach the agent panel as AG-UI CUSTOM `a2a` events ({title, json}), with the image link cut before its token. Why: show the protocol without exposing temporary links.
 - Uploaded photos are resized in the browser (`toJpeg` in `UploadDialog.tsx`); demo receipts stay PNG. Why: phone photos are large.
 - SAGA ZIP names come from the pure, tested `sagaArchiveName` helper. Why: archive naming must not imply a fixed accounting month.
-- The demo reset is `resetDemo` in `src/lib/data.ts`, wrapped in `app-context.tsx`, which also empties the chat, open questions and agent log. Why: one reset path; kept cards would point at deleted receipts.
+- The demo reset is `resetDemo` in `src/lib/data.ts`, wrapped in `app-context.tsx`, which also empties the chat, open questions and agent log. Why: kept cards would point at deleted receipts.
 - Runs read and judge `CONCURRENCY` receipts at once (`pooled`); code checks stay in upload order. Why: C3 needs earlier receipts.
 - During a run the browser reads data with `loadClients`/`loadDocs`, not `fetchQuery`. Why: run refreshes cancel cached fetches.
