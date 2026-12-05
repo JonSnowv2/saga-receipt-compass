@@ -50,7 +50,6 @@ use the editor.
 - The upload form is `UploadForm` in `UploadDialog.tsx`, shared by the dialog and the chat FilePicker card. Why: one upload path.
 - Client search (`matchesClient`), Panou counts and order (`panelCounts`, `sortForPanel`) and the C2 match (`matchingInvoice` in `src/lib/checks.ts`) are pure functions shared by every screen that needs them. Why: one rule, one place, testable without a backend.
 - Revizuire and Facturi pick their client through `useClient` + `ClientSelect` (`src/components/ClientSelect.tsx`): URL `client` param first, then the last client stored in the browser. Why: the selection must be linkable and remembered.
-- Reader tries vision; demo calls have no retries and a 12s timeout, then saved fallback with `metadata.fallback`. Why: quota waits must not stall demos.
 - A2A exchanges reach the agent panel as AG-UI CUSTOM `a2a` events ({title, json}), with the image link cut before its token. Why: show the protocol without exposing temporary links.
 - Uploaded photos are resized in the browser (`toJpeg` in `UploadDialog.tsx`); demo receipts stay PNG. Why: phone photos are large.
 - SAGA ZIP names come from the pure, tested `sagaArchiveName` helper. Why: archive naming must not imply a fixed accounting month.
@@ -59,5 +58,3 @@ use the editor.
 - During a run the browser reads data with `loadClients`/`loadDocs`, not `fetchQuery`. Why: run refreshes cancel cached fetches.
 - Receipt actions (`setStatus`, `deleteDoc`, `updateFlag`) live in `src/lib/actions.ts` with a database-client parameter, shared by screens and chat. Why: one implementation.
 - The browser keeps the chat's current client (CUSTOM `client` event → `forwardedProps.client_id`); `pickClient` chooses it. Why: the server holds no conversation state.
-- A chat request with no intent gets the fixed `HELP` text. Why: the chat must not invent answers.
-- Chat goal `resolve_all` walks `flagsToResolve(docs, true)` (critical first), then pending decisions; `resolve_flags` falls back to it when no critical flag is open. Why: every open item must be solvable from the chat.
