@@ -181,6 +181,7 @@ function Login({ onLogin }: { onLogin: () => void }) {
 function Shell({ onLogout }: { onLogout: () => void }) {
   const { demoMode, setDemoMode, agentRunning, agentOpen, setAgentOpen, resetDemo, error, clearError } = useApp();
   const [confirmReset, setConfirmReset] = useState(false);
+  const [resetting, setResetting] = useState(false);
   // Asistent has its own activity feed, so the side panel is not shown there.
   const onAssistant = useRouterState({ select: (s) => s.location.pathname === "/asistent" });
   return (
@@ -229,9 +230,9 @@ function Shell({ onLogout }: { onLogout: () => void }) {
             Mod demo
           </label>
           {demoMode && (
-            <Btn variant="danger" disabled={agentRunning} onClick={() => setConfirmReset(true)}>
+            <Btn variant="danger" disabled={agentRunning || resetting} onClick={() => setConfirmReset(true)}>
               <RotateCcw className="size-4" />
-              Resetează demo
+              {resetting ? "Se resetează…" : "Resetează demo"}
             </Btn>
           )}
           <span className="mr-auto" />
@@ -265,7 +266,10 @@ function Shell({ onLogout }: { onLogout: () => void }) {
       {confirmReset && (
         <Confirm
           text="Șterge toate bonurile, semnalările și pozele?"
-          onConfirm={() => void resetDemo()}
+          onConfirm={() => {
+            setResetting(true);
+            void resetDemo().finally(() => setResetting(false));
+          }}
           onClose={() => setConfirmReset(false)}
         />
       )}

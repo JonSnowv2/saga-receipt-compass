@@ -58,3 +58,4 @@ use the editor.
 - During a run the browser reads data with `loadClients`/`loadDocs`, not `fetchQuery`. Why: run refreshes cancel cached fetches.
 - Receipt actions (`setStatus`, `deleteDoc`, `updateFlag`) live in `src/lib/actions.ts` with a database-client parameter, shared by screens and chat. Why: one implementation.
 - The browser keeps the chat's current client (CUSTOM `client` event → `forwardedProps.client_id`); `pickClient` chooses it. Why: the server holds no conversation state.
+- The chat summary lists one line per receipt and its counts come from those same lists. Why: two flags on one receipt must not look like a repeat.

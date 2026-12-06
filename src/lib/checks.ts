@@ -18,7 +18,8 @@ export type CheckContext = {
   earlier: ReceiptKey[];
 };
 
-const cui = (s: string | null) => (s ?? "").replace(/\s/g, "").toUpperCase().replace(/^RO/, "");
+// A CUI is digits only, so a photo read as "R0…" (zero instead of the letter O) is still the "RO" prefix.
+const cui = (s: string | null) => (s ?? "").replace(/\s/g, "").toUpperCase().replace(/^R[O0]/, "");
 const daysApart = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) / 86_400_000;
 
 /** C2 Dublură bon–factură: the invoice with the same supplier, date ±2 days, total ±1%. */

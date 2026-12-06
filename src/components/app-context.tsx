@@ -191,11 +191,12 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const resetDemo = useCallback(async () => {
-    if (!(await run(resetDemoData))) return;
+    // The screen is emptied first, so a message written while the data is being deleted is not wiped afterwards.
     setChat([]);
     localStorage.removeItem(CHAT_CLIENT_KEY);
     setApprovals([]);
     setAgentLog([]);
+    await run(resetDemoData);
   }, [run]);
 
   const value = useMemo(

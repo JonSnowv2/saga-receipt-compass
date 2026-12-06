@@ -98,6 +98,8 @@ describe("code checks", () => {
       { code: "C1", severity: "critical", explanation: "TVA nedeductibil fără CUI-ul firmei pe bon.", suggested_action: "Cere bon sau factură cu CUI." },
     ]);
     expect(codes({ ...receipt, buyer_cui: "RO10000002" }, ctx)).toEqual(["C1"]);
+    // A photo read with a zero instead of the letter O is still the same CUI.
+    expect(codes({ ...receipt, buyer_cui: ctx.clientCui.replace(/^RO/, "R0") }, ctx)).not.toContain("C1");
   });
 
   it("C2: flags an invoice from the same supplier within 2 days and 1% of the total", () => {

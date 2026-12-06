@@ -198,17 +198,19 @@ export function finalCard(surfaceId: string, client: Pick<Client, "id">, docs: D
 /** The summary also offers the next step as a button: what is still open, or approval and export once nothing is. */
 export function summaryCard(surfaceId: string, client: Pick<Client, "id" | "name">, docs: Doc[]) {
   const counts = panelCounts(docs);
-  const critical = docs
-    .filter((d) => displayState(d) === "critical")
-    .flatMap((d) =>
-      d.flags
-        .filter((f) => f.status === "open" && f.severity === "critical")
-        .map((f) => `${d.receipt_data?.supplier_name ?? "—"} · ${f.code} — ${f.explanation}`),
-    );
+  // One line per receipt, so two flags of one receipt (or two receipts from one shop) never look like a repeat.
+  const lines = (critical: boolean) =>
+    docs
+      .filter((d) => isReviewable(d) && d.status !== "needs_decision" && hasOpenCritical(d) === critical)
+      .flatMap((d) => {
+        const flags = d.flags.filter((f) => f.status === "open" && isCritical(f) === critical).sort((a, b) => a.code.localeCompare(b.code));
+        return flags[0] ? [`${label(d)} — ${flags[0].explanation.replace(/\.$/, "")}${flags.length > 1 ? ` · încă ${flags.length - 1} ${flags.length > 2 ? "semnalări" : "semnalare"}` : ""}`] : [];
+      });
+  const critical = lines(true);
+  const other = lines(false);
   const pending = docs.filter((d) => d.status === "needs_decision").map(label);
-  const other = flagsToResolve(docs, true)
-    .filter((x) => !isCritical(x.flag))
-    .map((x) => `${x.doc.receipt_data?.supplier_name ?? "—"} · ${x.flag.code} — ${x.flag.explanation}`);
+  const count = (title: string, n: number) => (n ? [`${title}: ${n}`] : []);
+  const okCount = docs.filter((d) => displayState(d) === "ok").length;
   const open = flagsToResolve(docs, true).length + pending.length;
   const next = (title: string, intent: string, u: Ui) =>
     u.button(title, "choose_client", { client_id: { literalString: client.id }, intent: { literalString: intent } }, true);
@@ -216,11 +218,20 @@ export function summaryCard(surfaceId: string, client: Pick<Client, "id" | "name
     u.text(`Rezumat — ${client.name}`, "h3"),
     // Only the counts that are not zero, one per line.
     docs.length
-      ? u.list(PANEL_COLUMNS.filter(([key]) => counts[key]).map(([key, title]) => `${title}: ${counts[key]}`))
+      ? u.list([
+          `Bonuri: ${docs.length}`,
+          ...count("OK", okCount),
+          ...count("Cu semnalări critice", critical.length),
+          ...count("Cu alte semnalări", other.length),
+          ...count("Așteaptă decizia ta", pending.length),
+          // The states a receipt has after review keep their Panou names.
+          ...PANEL_COLUMNS.filter(([key]) => ["processing", "approved", "exported"].includes(key)).flatMap(([key, title]) => count(title, counts[key])),
+          ...count("Respinse", docs.filter((d) => d.status === "rejected").length),
+        ])
       : u.text("Nu există bonuri încă."),
-    ...(critical.length ? [u.add("Divider", {}), u.text("Semnalări critice", "caption"), u.list(critical)] : []),
-    ...(other.length ? [u.add("Divider", {}), u.text("Alte semnalări", "caption"), u.list(other)] : []),
-    ...(pending.length ? [u.add("Divider", {}), u.text("Decizii în așteptare", "caption"), u.list(pending)] : []),
+    ...(critical.length ? [u.add("Divider", {}), u.text("Cu semnalări critice", "caption"), u.list(critical)] : []),
+    ...(other.length ? [u.add("Divider", {}), u.text("Cu alte semnalări", "caption"), u.list(other)] : []),
+    ...(pending.length ? [u.add("Divider", {}), u.text("Așteaptă decizia ta", "caption"), u.list(pending)] : []),
     ...(open
       ? [next("Rezolvă ce a rămas", "resolve_all", u)]
       : finalLists(docs).ok.length
