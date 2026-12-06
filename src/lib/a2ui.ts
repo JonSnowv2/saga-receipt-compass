@@ -59,6 +59,26 @@ const label = (d: Pick<Doc, "receipt_data">) =>
 /** In the final card a receipt uploaded twice is marked, so two identical lines do not look like a mistake. */
 const finalLabel = (d: Doc) => label(d) + (d.flags.some((f) => f.code === "C3" && f.status === "open") ? " (duplicat)" : "");
 
+/** What the receipt actually contains, so the accountant sees what is being decided: date and every product with quantity, price and total. */
+const details = (d: Pick<Doc, "receipt_data">, u: Ui): string[] => {
+  const r = d.receipt_data;
+  if (!r) return [];
+  const verdicts: Record<string, string> = { business: "firmă", personal: "personal", uncertain: "incert" };
+  return [
+    u.text(`Data bonului: ${r.receipt_date ? r.receipt_date.split("-").reverse().join(".") : "—"} · Total: ${fmtMoney(r.total)} RON`),
+    u.text("Produse pe bon", "caption"),
+    u.list(
+      r.lines.map(
+        (l) =>
+          `${l.description} — ${l.qty} × ${fmtMoney(l.unit_price)} = ${fmtMoney(l.line_total)} RON (TVA ${l.vat_rate}%)` +
+          (l.verdict ? ` · ${verdicts[l.verdict] ?? l.verdict}` : "") +
+          (l.account_code ? ` · cont ${l.account_code}` : ""),
+      ),
+    ),
+    u.add("Divider", {}),
+  ];
+};
+
 type Ui = ReturnType<typeof ui>;
 function ui(components: A2uiComponent[]) {
   const add = (type: string, props: Record<string, unknown>) => {
@@ -121,6 +141,7 @@ export const decisionCard = (surfaceId: string, doc: Pick<Doc, "id" | "receipt_d
   card(surfaceId, (u) => [
     u.text("Am nevoie de decizia ta", "h3"),
     u.text(label(doc), "caption"),
+    ...details(doc, u),
     u.text(
       (doc.receipt_data?.lines ?? [])
         .filter((l) => l.verdict === "uncertain")
@@ -142,7 +163,8 @@ export const flagCard = (surfaceId: string, doc: Pick<Doc, "receipt_data">, flag
     (u) => [
       u.text(`${isCritical(flag) ? "Semnalare critică" : "Semnalare"} · ${flag.code}`, "h3"),
       u.text(label(doc), "caption"),
-      u.text(flag.explanation),
+      ...details(doc, u),
+      u.text(`Problema: ${flag.explanation}`),
       u.text(`Acțiune sugerată: ${flag.suggested_action}`),
       u.add("TextField", { label: { literalString: "Notă (pentru „Ignoră”)" }, text: { path: "/note" } }),
       u.row(
