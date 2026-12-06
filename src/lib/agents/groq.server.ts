@@ -18,7 +18,7 @@ export async function groqJson(
   model: string,
   messages: GroqMessage[],
   onWait?: () => void,
-  options: { maxRetries?: number; timeoutMs?: number } = {},
+  options: { maxRetries?: number; timeoutMs?: number; schema?: z.ZodType } = {},
 ): Promise<unknown> {
   const key = process.env["GROQ_API_KEY"];
   if (!key) throw new Error("GROQ_API_KEY is missing. Set it in .env.local and restart the dev command for local use.");
@@ -30,7 +30,9 @@ export async function groqJson(
       body: JSON.stringify({
         model,
         temperature: 0,
-        response_format: { type: "json_object" },
+        response_format: options.schema
+          ? { type: "json_schema", json_schema: { name: "receipt_result", strict: true, schema: z.toJSONSchema(options.schema) } }
+          : { type: "json_object" },
         // Less thinking, faster answers; only the gpt-oss models take this setting.
         ...(model.startsWith("openai/gpt-oss") ? { reasoning_effort: "low" } : {}),
         messages,

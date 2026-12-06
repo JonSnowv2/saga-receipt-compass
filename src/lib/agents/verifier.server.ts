@@ -90,14 +90,14 @@ export async function runVerifier(body: unknown, origin: string, emit: Emit, loc
     emit({ type: EventType.TOOL_CALL_END, toolCallId });
   };
   /** Runs one document's step; any failure marks that document "error" and the run goes on. Resolves to false on failure. */
-  const guarded = async (documentId: string, step: () => Promise<void>) => {
+  const guarded = async (documentId: string, step: () => Promise<void>, preservePrevious = false) => {
     try {
       await step();
       return true;
     } catch (e) {
       console.error(`verifier: document ${documentId} failed`, e);
-      await setStatus(documentId, "error");
-      say("Eroare la prelucrarea bonului.");
+      if (!preservePrevious) await setStatus(documentId, "error");
+      say(preservePrevious ? "Reverificarea nu a reușit. Rezultatul anterior a fost păstrat." : "Verificarea nu a reușit. Bonul nu a fost aprobat.");
       return false;
     }
   };
@@ -189,7 +189,7 @@ export async function runVerifier(body: unknown, origin: string, emit: Emit, loc
             },
           }),
         },
-      ], onWait),
+      ], onWait, { schema: JudgeOutput }),
     );
 
     const lines = r.lines.map((l): Line => {
@@ -225,7 +225,7 @@ export async function runVerifier(body: unknown, origin: string, emit: Emit, loc
       await groqJson(TEXT_MODEL, [
         { role: "system", content: PROFILE_PROMPT },
         { role: "user", content: `Profil actual: ${client.client_profile}\nNotă contabil: ${note}` },
-      ], onWait),
+      ], onWait, { schema: ProfileOutput }),
     );
     must(await db.from("clients").update({ client_profile: profile }).eq("id", client.id));
     must(await db.from("client_profile_versions").insert({ client_id: client.id, profile, source: "agent", note }));
@@ -246,7 +246,7 @@ export async function runVerifier(body: unknown, origin: string, emit: Emit, loc
           .limit(MAX_DOCS),
       ) ?? [];
     const learned = { ...client, client_profile: profile };
-    await pooled(others, ({ id }) => guarded(id, () => judge(id, learned)));
+    await pooled(others, ({ id }) => guarded(id, () => judge(id, learned), true));
   };
 
   // The accountant's answer to an approval request.
