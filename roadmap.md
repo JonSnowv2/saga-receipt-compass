@@ -8,3 +8,4 @@
 - [x] Demo vision: immediate saved fallback on rate limits and 12s timeout; 32 tests pass and all 9 saved results verified through A2A without Groq requests.
 - [x] Chat: remembered client, resolve_flags cards (C1/C2/C3), fixed help reply, "(duplicat)" in final card; "Aprobă oricum" and a dismissal with a note not clicked in a run.
 - [x] Strict AI judgement/profile output; failed rejudgement preserves reviews; both Profi receipts recovered in the UI; 42 tests pass.
+- [x] AI failures no longer produce "Eroare": judgement retry + manual-review fallback, safe note learning, chat help fallback; 43 tests pass; note submitted through the chat in the running app without error.

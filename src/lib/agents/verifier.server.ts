@@ -171,7 +171,8 @@ export async function runVerifier(body: unknown, origin: string, emit: Emit, loc
     if (!r) throw new Error("Receipt has no read data");
     say(`Judec liniile (${r.supplier_name ?? "furnizor necunoscut"})…`);
     const weekday = r.receipt_date ? WEEKDAYS[new Date(`${r.receipt_date}T00:00:00Z`).getUTCDay()] : null;
-    const out = JudgeOutput.parse(
+    const ask = async () =>
+      JudgeOutput.parse(
       await groqJson(TEXT_MODEL, [
         { role: "system", content: JUDGE_PROMPT },
         {
@@ -191,6 +192,20 @@ export async function runVerifier(body: unknown, origin: string, emit: Emit, loc
         },
       ], onWait, { schema: JudgeOutput }),
     );
+    // The AI can fail (limit, bad answer): try once more, then keep the receipt usable instead of marking it "error".
+    const out = await ask().catch(() => ask()).catch((e): JudgeOutput | null => {
+      console.error(`verifier: judgement of ${documentId} failed`, e);
+      return null;
+    });
+    if (!out) {
+      say("Verificarea AI nu este disponibilă acum. Bonul rămâne pentru verificare manuală.");
+      // A receipt that was already judged keeps its result; a new one gets neutral lines for the accountant to check.
+      if (isReviewable(doc)) return;
+      await saveLines(doc.id, r.lines.map((l): Line =>
+        l.verdict ? l : { ...l, verdict: "business", deductibility: "full", account_code: "6028", reason: "Neverificat de AI — verifică manual." }));
+      await setStatus(doc.id, baseStatus(doc.flags));
+      return;
+    }
 
     const lines = r.lines.map((l): Line => {
       const judged = out.lines.find((j) => j.line_no === l.line_no);
@@ -220,7 +235,7 @@ export async function runVerifier(body: unknown, origin: string, emit: Emit, loc
   };
 
   // Learning: rewrite the profile from the accountant's note, then re-judge the client's other open A1/A2 receipts.
-  const learn = async (client: Client, note: string, sourceDocumentId: string) => {
+  const learnNow = async (client: Client, note: string, sourceDocumentId: string) => {
     const { profile } = ProfileOutput.parse(
       await groqJson(TEXT_MODEL, [
         { role: "system", content: PROFILE_PROMPT },
@@ -247,6 +262,16 @@ export async function runVerifier(body: unknown, origin: string, emit: Emit, loc
       ) ?? [];
     const learned = { ...client, client_profile: profile };
     await pooled(others, ({ id }) => guarded(id, () => judge(id, learned), true));
+  };
+
+  /** A note that cannot be learned right now must not break the accountant's action: it stays saved on the flag. */
+  const learn = async (client: Client, note: string, sourceDocumentId: string) => {
+    try {
+      await learnNow(client, note, sourceDocumentId);
+    } catch (e) {
+      console.error("verifier: learning failed", e);
+      say("Nota a fost salvată.");
+    }
   };
 
   // The accountant's answer to an approval request.

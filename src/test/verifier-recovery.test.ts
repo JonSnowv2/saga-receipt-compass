@@ -34,8 +34,31 @@ it("preserves a reviewed receipt when learning triggers an invalid AI rejudgemen
   await runVerifier({ threadId: "thread", runId: "run", forwardedProps: {
     mode: "learn", flag_id: sourceId, note: "Mese pentru muncitori", demo_mode: true,
   } }, "http://localhost:8080", (event) => events.push(event));
-  expect(groqJson).toHaveBeenCalledTimes(2);
+  // One profile call, then the judgement and its single retry.
+  expect(groqJson).toHaveBeenCalledTimes(3);
   expect(updates.filter((u) => u.table === "documents")).toEqual([]);
   expect(updates.filter((u) => u.table === "receipt_data")).toEqual([]);
   expect(events).toContainEqual(expect.objectContaining({ type: "RUN_FINISHED" }));
+});
+
+it("finishes the run and keeps the receipt when the note cannot be learned", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const updates: string[] = [];
+  agentDatabase.mockResolvedValue({ from: (table: string) => {
+    const query = {
+      select: () => query, update: () => { updates.push(table); return query; }, eq: () => query,
+      single: async () => ({ error: null, data: table === "flags" ? { document_id: "d" }
+        : table === "clients" ? { id: "client", client_profile: "Profil" }
+        : { id: "d", client_id: "client", status: "flagged", flags: [], receipt_data: null } }),
+    };
+    return query;
+  } });
+  groqJson.mockRejectedValue(new Error("Groq answered 429"));
+  const events: unknown[] = [];
+  await runVerifier({ threadId: "thread", runId: "run", forwardedProps: {
+    mode: "learn", flag_id: "00000000-0000-4000-8000-000000000001", note: "o notă", demo_mode: true,
+  } }, "http://localhost:8080", (event) => events.push(event));
+  expect(updates).toEqual([]);
+  expect(events).toContainEqual(expect.objectContaining({ type: "RUN_FINISHED" }));
+  expect(events).not.toContainEqual(expect.objectContaining({ type: "RUN_ERROR" }));
 });

@@ -198,7 +198,8 @@ export async function runChat(deps: ChatDeps, props: Pick<z.infer<typeof RunBody
           })),
       )
     : [];
-  const out = ChatIntent.parse(
+  const understand = async () =>
+    ChatIntent.parse(
     await groqJson(
       CHAT_MODEL,
       [
@@ -208,6 +209,12 @@ export async function runChat(deps: ChatDeps, props: Pick<z.infer<typeof RunBody
       deps.onWait,
     ),
   );
+  // If the AI cannot answer (limit, bad answer), the chat shows the fixed help text instead of an error.
+  const out = await understand().catch(() => understand()).catch((e) => {
+    console.error("chat: intent failed", e);
+    return null;
+  });
+  if (!out) return reply(HELP);
   const intent = TaskIntent.safeParse(out.intent);
   // A named client replaces the remembered one; without a name the conversation stays on the current client.
   const client = pickClient(clients, out.client_name, props.client_id);
