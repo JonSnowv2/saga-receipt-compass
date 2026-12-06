@@ -51,11 +51,11 @@ use the editor.
 - Client search (`matchesClient`), Panou counts and order (`panelCounts`, `sortForPanel`) and the C2 match (`matchingInvoice` in `src/lib/checks.ts`) are pure functions shared by every screen that needs them. Why: one rule, one place, testable without a backend.
 - Revizuire and Facturi pick their client through `useClient` + `ClientSelect` (`src/components/ClientSelect.tsx`): URL `client` param first, then the last client stored in the browser. Why: the selection must be linkable and remembered.
 - A2A exchanges reach the agent panel as AG-UI CUSTOM `a2a` events ({title, json}), with the image link cut before its token. Why: show the protocol without exposing temporary links.
-- Uploaded photos are resized in the browser (`toJpeg` in `UploadDialog.tsx`); demo receipts stay PNG. Why: phone photos are large.
-- SAGA ZIP names come from the pure, tested `sagaArchiveName` helper. Why: archive naming must not imply a fixed accounting month.
+- Photos are resized in the browser (`toJpeg`); demo receipts stay PNG. Why: phone photos are large.
+- SAGA ZIP names come from `sagaArchiveName`. Why: no fixed month in names.
 - The demo reset is `resetDemo` in `src/lib/data.ts`, wrapped in `app-context.tsx`, which also empties the chat, open questions and agent log. Why: kept cards would point at deleted receipts.
 - Runs read and judge `CONCURRENCY` receipts at once (`pooled`); code checks stay in upload order. Why: C3 needs earlier receipts.
 - During a run the browser reads data with `loadClients`/`loadDocs`, not `fetchQuery`. Why: run refreshes cancel cached fetches.
 - Receipt actions (`setStatus`, `deleteDoc`, `updateFlag`) live in `src/lib/actions.ts` with a database-client parameter, shared by screens and chat. Why: one implementation.
 - The browser keeps the chat's current client (CUSTOM `client` event → `forwardedProps.client_id`); `pickClient` chooses it. Why: the server holds no conversation state.
-- The chat summary lists one line per receipt and its counts come from those same lists. Why: two flags on one receipt must not look like a repeat.
+- Chat summary: one line per receipt, counts from those lists. Why: no apparent repeats.

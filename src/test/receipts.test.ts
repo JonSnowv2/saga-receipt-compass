@@ -146,3 +146,14 @@ describe("Panou", () => {
     expect([matchesClient(c, "nord"), matchesClient(c, "0001"), matchesClient(c, "pixel"), matchesClient(c, "")]).toEqual([true, true, false, true]);
   });
 });
+
+describe("reader output", () => {
+  it('corrects a CUI read as "R0…" to "RO…" before it is saved', async () => {
+    const { ReaderOutput } = await import("@/lib/agents/schemas");
+    const out = ReaderOutput.parse({
+      supplier_name: "OMV (fictiv)", supplier_cui: "R020000002", buyer_cui: "R010000001", receipt_number: "2001",
+      receipt_date: "2026-12-04", is_fiscal_receipt: true, lines: [], total: 495,
+    });
+    expect([out.supplier_cui, out.buyer_cui]).toEqual(["RO20000002", "RO10000001"]);
+  });
+});

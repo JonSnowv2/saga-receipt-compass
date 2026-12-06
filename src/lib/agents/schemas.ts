@@ -2,11 +2,14 @@ import { z } from "zod";
 
 const text = z.union([z.string(), z.number()]).transform(String).nullable();
 
+/** A CUI is "RO" + digits; a photo read as "R0…" (zero for the letter O) is corrected before it is saved, shown or exported. */
+const cuiText = text.transform((v) => (typeof v === "string" ? v.replace(/^\s*R0(?=\d)/i, "RO") : v));
+
 /** What the reader agent returns for one receipt. */
 export const ReaderOutput = z.object({
   supplier_name: z.string().nullable(),
-  supplier_cui: text,
-  buyer_cui: text,
+  supplier_cui: cuiText,
+  buyer_cui: cuiText,
   receipt_number: text,
   receipt_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable(),
   is_fiscal_receipt: z.boolean(),
